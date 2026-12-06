@@ -45,38 +45,22 @@ button:focus-visible, input:focus-visible, select:focus-visible { outline: 3px s
   background: radial-gradient(120% 420px at 50% 0, #17543f 0, var(--bord) 70%) no-repeat;
 }
 
-/* Bovenbalk */
-
-.balk {
-  position: sticky;
+/* Geen bovenbalk. Op een iPhone met notch (als app op het beginscherm) houdt deze strook
+   de klok en de batterij leesbaar; zonder notch is hij 0 px hoog. */
+body::before {
+  content: "";
+  position: fixed;
   top: 0;
-  z-index: 15;
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  padding: 10px 16px;
-  padding-top: calc(10px + env(safe-area-inset-top));
-  background: rgba(13, 53, 40, .9);
-  -webkit-backdrop-filter: blur(10px);
-  backdrop-filter: blur(10px);
-}
-
-.merk { display: flex; align-items: center; gap: 8px; font-weight: 800; }
-
-.concept {
-  font-size: .7rem;
-  font-weight: 800;
-  letter-spacing: .08em;
-  text-transform: uppercase;
-  padding: 3px 9px;
-  border: 1.5px solid var(--korf);
-  color: var(--korf);
-  border-radius: 999px;
+  left: 0;
+  right: 0;
+  height: env(safe-area-inset-top);
+  background: var(--bord);
+  z-index: 16;
 }
 
 /* Kop van een scherm, met veldlijnen */
 
-.held { position: relative; padding: 26px 20px 10px; overflow: hidden; }
+.held { position: relative; padding: calc(26px + env(safe-area-inset-top)) 20px 10px; overflow: hidden; }
 
 .held::before {
   content: "";
@@ -162,13 +146,13 @@ h1 {
   cursor: pointer;
 }
 .takken button[aria-pressed="true"] { background: var(--krijt); color: var(--inkt); }
-/* De dagkeuze blijft onder de bovenbalk staan terwijl je scrolt. */
-.takken.plak { position: sticky; top: calc(48px + env(safe-area-inset-top)); z-index: 12; box-shadow: 0 8px 18px rgba(0, 0, 0, .28); }
+/* De dagkeuze blijft bovenaan staan terwijl je scrolt. */
+.takken.plak { position: sticky; top: calc(10px + env(safe-area-inset-top)); z-index: 12; box-shadow: 0 8px 18px rgba(0, 0, 0, .28); }
 #b-wissel, #v-wissel { margin-bottom: 18px; }
 #v-wissel { margin-top: 14px; }
 #deel-schema .instel { margin-top: 0; }
 
-.takkop { margin: 16px 20px 28px; scroll-margin-top: 120px; }
+.takkop { margin: 16px 20px 28px; scroll-margin-top: calc(82px + env(safe-area-inset-top)); }
 .uitleg { margin: 0 0 12px; color: var(--krijt-2); font-size: .95rem; }
 .tijdrij { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; margin: 0 0 14px; font-weight: 700; }
 .tijdrij input {
@@ -212,13 +196,14 @@ h1 {
   z-index: 4;
   pointer-events: none;
   will-change: transform;
-  filter: drop-shadow(0 3px 5px rgba(0, 0, 0, .4));
   transition: opacity .15s;
 }
-.bal svg { display: block; width: 100%; height: 100%; }
+/* De schaduw draait niet mee met de bal: hij hoort bij de bal, niet bij het rollen. */
+.bal::before { content: ''; position: absolute; inset: 1px; border-radius: 50%; box-shadow: 0 3px 5px rgba(0, 0, 0, .4); }
+.bal svg { position: relative; display: block; width: 100%; height: 100%; will-change: transform; }
 .route.raak .bal { opacity: 0; }
 
-.station { position: relative; padding-bottom: 36px; scroll-margin-top: 120px; }
+.station { position: relative; padding-bottom: 36px; scroll-margin-top: calc(82px + env(safe-area-inset-top)); }
 
 .knoop {
   position: absolute;

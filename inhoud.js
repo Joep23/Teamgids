@@ -7,10 +7,6 @@
 
 window.INHOUD = {
 
-  // true: de app toont 'concept' in de bovenbalk.
-  // Zet op false als alle teksten door het team zijn nagekeken.
-  concept: true,
-
   voeding: {
     titel: 'Jouw speelweek, pass voor pass',
     intro: 'Kies je dag en scrol mee met de bal. Bij elk moment staat wat je eet of drinkt, waarom, en met welke producten je dat haalt.',

@@ -133,7 +133,14 @@
   var tak = null;        // het schema dat getoond wordt: basisTak, of zijn 'ook'-schema als dat vinkje aanstaat
   var stations = [];
   var dagdoelEl = null;
-  var totaal = 0, yBegin = 0, yEind = 0, bezig = false;
+  var totaal = 0, yBegin = 0, yEind = 0;
+  // Het pad als rij punten (x, y en de afstand langs het pad), één keer uitgerekend in bouwPad,
+  // zodat de bal bij het scrollen niets hoeft na te meten.
+  var padX = [], padY = [], padL = [];
+  var balDraai = bal.querySelector('svg');
+  var balL = null;            // waar de bal nu is: de afstand langs het pad (null: nog nergens)
+  var balBezig = false, vorigeTijd = 0;
+  var bewegingUit = window.matchMedia ? window.matchMedia('(prefers-reduced-motion: reduce)') : null;
 
   function komma(n) { return String(n).replace('.', ','); }
   function rond(x, stap) { return Math.round(x / stap) * stap; }
@@ -602,6 +609,7 @@
     if (doorGebruiker && $('#takkop').getBoundingClientRect().top < 0) {
       $('#takkop').scrollIntoView({ behavior: 'auto', block: 'start' });
     }
+    balOpnieuw();
     bouwPad();
   }
 
@@ -618,7 +626,7 @@
     var kop = vdeel === 'schema' ? V : V.zoeken;
     $('#v-titel').textContent = kop.titel;
     $('#v-intro').textContent = kop.intro;
-    if (vdeel === 'schema') bouwPad();
+    if (vdeel === 'schema') { balOpnieuw(); bouwPad(); }
     else {
       var bezigMetLaden = !extra.klaar && V.zoeken.extra ? laadExtra() : null;
       tekenZoek();
@@ -898,7 +906,6 @@
     if (Zb.bron && Zb.licentie) {
       zBron.append(maak('a', { href: Zb.licentie.adres, target: '_blank', rel: 'noopener', tekst: Zb.licentie.tekst }), '.');
     }
-    if (INHOUD.concept) $('#concept').hidden = false;
 
     var schuif = $('#gewicht');
     schuif.min = V.gewicht.min;
@@ -926,55 +933,106 @@
   }
 
   // Het pad loopt van knoop naar knoop en eindigt boven de korf.
+  var STAPJES = 48;   // punten per bocht: genoeg voor een vloeiende baan, en snel uit te rekenen
   function bouwPad() {
     if (schermen.voeding.hidden || vdeel !== 'schema' || !stations.length) return;
     var kader = route.getBoundingClientRect();
+    var tiende = function (v) { return Math.round(v * 10) / 10; };
     var punten = stations.map(function (s) {
       var p = midden(s.knoop, kader);
       s.y = p.y;
-      return p;
+      return { x: tiende(p.x), y: tiende(p.y) };
     });
     var mond = midden($('#mond'), kader);
-    punten.push({ x: mond.x, y: mond.y - 20 });
+    punten.push({ x: tiende(mond.x), y: tiende(mond.y - 20) });
 
-    var d = 'M' + punten[0].x.toFixed(1) + ' ' + punten[0].y.toFixed(1);
+    var d = 'M' + punten[0].x + ' ' + punten[0].y;
+    padX = [punten[0].x]; padY = [punten[0].y]; padL = [0];
     for (var i = 1; i < punten.length; i++) {
-      var a = punten[i - 1], b = punten[i], m = ((a.y + b.y) / 2).toFixed(1);
-      d += ' C' + a.x.toFixed(1) + ' ' + m + ' ' + b.x.toFixed(1) + ' ' + m + ' ' + b.x.toFixed(1) + ' ' + b.y.toFixed(1);
+      var a = punten[i - 1], b = punten[i], m = tiende((a.y + b.y) / 2);
+      d += ' C' + a.x + ' ' + m + ' ' + b.x + ' ' + m + ' ' + b.x + ' ' + b.y;
+      // Dezelfde bocht in stapjes (een kubische Bézier met dezelfde punten als in d).
+      for (var k = 1; k <= STAPJES; k++) {
+        var t = k / STAPJES, u = 1 - t;
+        var x = (u * u * u + 3 * u * u * t) * a.x + (3 * u * t * t + t * t * t) * b.x;
+        var y = u * u * u * a.y + 3 * u * t * m + t * t * t * b.y;
+        var n = padX.length - 1;
+        padL.push(padL[n] + Math.sqrt((x - padX[n]) * (x - padX[n]) + (y - padY[n]) * (y - padY[n])));
+        padX.push(x);
+        padY.push(Math.max(y, padY[n]));
+      }
     }
     padBasis.setAttribute('d', d);
     padSpoor.setAttribute('d', d);
-    totaal = padBasis.getTotalLength();
+    totaal = padL[padL.length - 1];
     yBegin = punten[0].y;
     yEind = punten[punten.length - 1].y;
-    werkBij();
+    if (balL === null) {
+      // Eerste keer of een andere dag: de bal staat meteen op zijn plek.
+      balL = doelAfstand();
+      zetBal(balL);
+    } else {
+      balL = Math.min(balL, totaal);
+      vraagBij();
+    }
   }
 
-  // Zet de bal op de plek die bij de scrolstand hoort.
-  function werkBij() {
-    bezig = false;
-    if (schermen.voeding.hidden || vdeel !== 'schema' || !totaal) return;
+  // Een nieuwe dag of terug naar het schema: de bal rolt niet vanaf de oude plek.
+  function balOpnieuw() { balL = null; }
+
+  // Zoek in een oplopende rij de twee punten waar w tussen zit; geeft de index en de fractie.
+  function zoekIn(rij, w) {
+    var laag = 0, hoog = rij.length - 1;
+    if (w <= rij[0]) return { i: 0, f: 0 };
+    if (w >= rij[hoog]) return { i: hoog - 1, f: 1 };
+    while (hoog - laag > 1) {
+      var m = (laag + hoog) >> 1;
+      if (rij[m] < w) laag = m; else hoog = m;
+    }
+    var stuk = rij[hoog] - rij[laag];
+    return { i: laag, f: stuk > 0 ? (w - rij[laag]) / stuk : 0 };
+  }
+
+  // Waar de bal hoort bij de scrolstand, als afstand langs het pad.
+  function doelAfstand() {
     var kader = route.getBoundingClientRect();
     var hv = window.innerHeight;
     // De meetlijn zakt van 40% naar 90% van het scherm, zodat de bal de korf altijd haalt.
     var f = Math.min(1, Math.max(0, -kader.top / Math.max(1, kader.height - hv)));
-    var y = hv * (0.4 + 0.5 * f) - kader.top;
-    y = Math.min(yEind, Math.max(yBegin, y));
+    var y = Math.min(yEind, Math.max(yBegin, hv * (0.4 + 0.5 * f) - kader.top));
+    var z = zoekIn(padY, y);
+    return padL[z.i] + z.f * (padL[z.i + 1] - padL[z.i]);
+  }
 
-    var laag = 0, hoog = totaal;
-    for (var i = 0; i < 20; i++) {
-      var m = (laag + hoog) / 2;
-      if (padBasis.getPointAtLength(m).y < y) laag = m; else hoog = m;
-    }
-    var p = padBasis.getPointAtLength(laag);
-    bal.style.transform = 'translate3d(' + p.x.toFixed(1) + 'px,' + p.y.toFixed(1) + 'px,0) rotate(' + Math.round(laag * 1.3) + 'deg)';
-    padSpoor.style.strokeDasharray = laag.toFixed(1) + ' ' + (totaal + 20).toFixed(1);
+  function zetBal(l) {
+    var z = zoekIn(padL, l);
+    var x = padX[z.i] + z.f * (padX[z.i + 1] - padX[z.i]);
+    var y = padY[z.i] + z.f * (padY[z.i + 1] - padY[z.i]);
+    bal.style.transform = 'translate3d(' + x.toFixed(2) + 'px,' + y.toFixed(2) + 'px,0)';
+    // Echt rollen: de bal draait precies zoveel als hij aflegt (straal 14 px).
+    balDraai.style.transform = 'rotate(' + (l * 180 / (Math.PI * 14)).toFixed(1) + 'deg)';
+    padSpoor.style.strokeDasharray = l.toFixed(1) + ' ' + (totaal + 20).toFixed(1);
     stations.forEach(function (s) { s.el.classList.toggle('bereikt', s.y <= y + 1); });
-    route.classList.toggle('raak', y >= yEind - 1);
+    route.classList.toggle('raak', l >= totaal - 1);
+  }
+
+  // Elk beeld schuift de bal een stuk naar zijn doel: hij rolt mee, met een korte naloop,
+  // ook als de telefoon de scrolstand met horten doorgeeft. Klaar als hij er is.
+  function stapBal(tijd) {
+    if (schermen.voeding.hidden || vdeel !== 'schema' || !totaal) { balBezig = false; vorigeTijd = 0; return; }
+    var doel = doelAfstand();
+    var dt = vorigeTijd ? Math.min(64, tijd - vorigeTijd) : 16;
+    vorigeTijd = tijd;
+    if (balL === null || (bewegingUit && bewegingUit.matches)) balL = doel;
+    else balL += (doel - balL) * (1 - Math.exp(-dt / 90));
+    if (Math.abs(doel - balL) < 0.3) balL = doel;
+    zetBal(balL);
+    if (balL !== doel) requestAnimationFrame(stapBal);
+    else { balBezig = false; vorigeTijd = 0; }
   }
 
   function vraagBij() {
-    if (!bezig) { bezig = true; requestAnimationFrame(werkBij); }
+    if (!balBezig) { balBezig = true; requestAnimationFrame(stapBal); }
   }
 
   window.addEventListener('scroll', vraagBij, { passive: true });
