@@ -291,9 +291,11 @@
     return { min: rond(paar[0] * factor, s.stap), max: rond(paar[1] * factor, s.stap), eenheid: s.eenheid };
   }
 
+  // Het getal en de eenheid ('70 tot 280 g') blijven bij elkaar (vaste spaties); op een smal
+  // scherm gaat alleen de naam van de stof naar de volgende regel.
   function doelTekst(doel) {
     var b = bereik(doel), s = STOF[doel.stof];
-    return (b.min === b.max ? b.min : b.min + ' tot ' + b.max) + ' ' + s.eenheid + (s.naam ? ' ' + s.naam : '');
+    return (b.min === b.max ? b.min : b.min + ' tot ' + b.max) + ' ' + s.eenheid + (s.naam ? ' ' + s.naam : '');
   }
 
   function regelTekst(doel) {
@@ -1602,7 +1604,8 @@
     }
     $('#download').disabled = !lijst.length;
     $('#wis').hidden = !lijst.length;
-    if (!opslagWerkt) $('#opslag-noot').textContent = 'Let op: deze browser bewaart het logboek niet. Het is weg als je de pagina sluit.';
+    // Alleen als het toestel niets kan bewaren (bijvoorbeeld privé surfen) staat er een waarschuwing.
+    $('#opslag-noot').hidden = opslagWerkt;
   }
 
   function tekenLogboek() {
@@ -1638,11 +1641,6 @@
     $('#log-delen-stand').textContent = delenFout ? delenFout
       : logDelen.aan ? (open ? 'Nog ' + open + (open === 1 ? ' regel' : ' regels') + ' te versturen.' : 'De begeleider ziet wat je logt.')
       : logDelen.weg.length ? 'Wat je deelde wordt weggehaald.' : '';
-    if (opslagWerkt) {
-      $('#opslag-noot').textContent = logDelen.aan
-        ? 'Je logboek staat op deze telefoon. De begeleider kan het ook zien.'
-        : 'Je logboek staat alleen op deze telefoon. Niemand anders kan het zien.';
-    }
   }
 
   // Eerst weghalen wat verwijderd is, dan versturen wat nieuw is. Mislukt het, dan blijft het klaarstaan.

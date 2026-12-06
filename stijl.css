@@ -242,7 +242,7 @@ h1 {
 
 .moment { margin: 0 0 10px; font-size: 1.22rem; font-weight: 800; line-height: 1.2; min-height: 32px; display: flex; align-items: center; }
 .klok { margin: -8px 0 10px; color: var(--korf); font-weight: 700; font-size: .92rem; font-variant-numeric: tabular-nums; }
-.hoeveel { background: #ffeeb8; border-radius: 6px; padding: 0 5px; white-space: nowrap; font-variant-numeric: tabular-nums; }
+.hoeveel { background: #ffeeb8; border-radius: 6px; padding: 0 5px; font-variant-numeric: tabular-nums; -webkit-box-decoration-break: clone; box-decoration-break: clone; }
 
 .kaart {
   position: relative;
@@ -259,7 +259,7 @@ h1 {
 .station.flits .kaart { box-shadow: 0 0 0 3px var(--korf), 0 10px 28px rgba(0, 0, 0, .28); }
 
 .regel { display: grid; grid-template-columns: 44px 1fr; gap: 10px; align-items: start; margin: 0 0 10px; }
-.regel p { margin: 0; line-height: 1.42; }
+.regel p { margin: 0; line-height: 1.42; min-width: 0; }
 .regel .dan-tekst { font-weight: 700; font-size: 1.05rem; }
 
 .label {
@@ -308,13 +308,13 @@ h1 {
 .regelnoot { margin: 2px 0 0; font-size: .82rem; color: var(--inkt-2); text-align: right; }
 .bouw .meter { margin: 20px 13px 10px; }
 .bouw-stand { margin: 0 0 10px; font-weight: 700; }
-.prod { display: grid; grid-template-columns: 1fr auto; gap: 8px; align-items: center; padding: 8px 0; border-top: 1px solid var(--lijn); }
-.pn { font-weight: 650; line-height: 1.25; }
+.prod { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 8px; align-items: center; padding: 8px 0; border-top: 1px solid var(--lijn); }
+.pn { font-weight: 650; line-height: 1.25; min-width: 0; overflow-wrap: break-word; -webkit-hyphens: auto; hyphens: auto; }
 .pp { display: block; font-size: .82rem; font-weight: 500; color: var(--inkt-2); }
 .telknop { display: flex; align-items: center; gap: 2px; }
 .telknop button { width: 40px; height: 40px; border-radius: 50%; border: 0; background: var(--zand); font-size: 1.25rem; font-weight: 700; line-height: 1; color: var(--inkt); cursor: pointer; }
 .telknop output { min-width: 26px; text-align: center; font-weight: 800; font-variant-numeric: tabular-nums; }
-.bouw-acties { display: flex; gap: 8px; align-items: center; margin-top: 12px; padding-top: 12px; border-top: 1px solid var(--lijn); }
+.bouw-acties { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin-top: 12px; padding-top: 12px; border-top: 1px solid var(--lijn); }
 
 /* De korf aan het eind */
 
@@ -374,6 +374,7 @@ h1 {
   cursor: pointer;
 }
 .knop:active { transform: translateY(1px); }
+.knop:disabled { opacity: .45; cursor: default; transform: none; }
 .knop.vol { width: 100%; }
 .knop.licht { background: var(--zand); }
 .knop.tekst { background: none; color: var(--let); padding-inline: 10px; }
@@ -475,6 +476,15 @@ input[type="search"],
   color: var(--inkt);
 }
 input[type="search"] { -webkit-appearance: none; appearance: none; margin-bottom: 0; }
+/* Op de iPhone geeft Safari datum- en tijdvelden een eigen minimale breedte; dan steken ze
+   rechts uit de kaart. Zonder de eigen opmaak van Safari houden ze zich aan de kaart. */
+.paneel input[type="date"],
+.paneel input[type="time"] { display: block; min-width: 0; max-width: 100%; text-align: left; }
+@supports (-webkit-touch-callout: none) {
+  .paneel input[type="date"],
+  .paneel input[type="time"] { -webkit-appearance: none; appearance: none; }
+}
+.paneel input::-webkit-date-and-time-value { text-align: left; margin: 0; }
 .vink { display: flex; align-items: center; gap: 10px; margin: 0 0 16px; font-weight: 650; min-height: 32px; }
 .vink input { width: 22px; height: 22px; margin: 0; accent-color: var(--goed); }
 
