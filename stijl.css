@@ -28,6 +28,10 @@
 
 html { -webkit-text-size-adjust: 100%; }
 
+/* Dubbeltikken zoomt niet in; knijpen om te zoomen blijft werken. :where() telt niet mee
+   in de specificiteit, dus een eigen touch-action (pan-y bij de grafieken) gaat voor. */
+:where(*) { touch-action: manipulation; }
+
 body {
   margin: 0;
   background: var(--bord);
