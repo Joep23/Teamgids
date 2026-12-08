@@ -110,6 +110,7 @@
       <div class="takken" id="b-wissel" role="group" aria-label="Onderdeel van bewegen">
         <button type="button" data-deel="agenda">Agenda</button>
         <button type="button" data-deel="logboek">Logboek</button>
+        <button type="button" data-deel="testen">Testen</button>
         <button type="button" data-deel="overzicht" hidden>Overzicht</button>
       </div>
 
@@ -184,12 +185,20 @@
         </section>
 
         <section class="paneel" aria-labelledby="k-log">
-          <h2 id="k-log">Oefening loggen</h2>
-          <form id="logform">
-            <fieldset>
-              <legend>Welke oefening?</legend>
-              <div class="opties" id="oefeningen"></div>
-            </fieldset>
+          <h2 id="k-log">Krachttraining</h2>
+          <div class="dagkeus" id="k-dagen" role="group" aria-label="Welke training"></div>
+          <p class="k-thema" id="k-thema"></p>
+          <div class="k-warming" id="k-warming"></div>
+          <ol class="schema" id="k-lijst"></ol>
+          <p class="klein" id="k-noot"></p>
+          <div class="k-seizoen" id="k-seizoen"></div>
+
+          <!-- Het formulier staat onder de oefening die open is (app.js zet het daar neer). -->
+          <form id="logform" class="logform" hidden>
+            <dl class="voorschrift" id="k-voorschrift"></dl>
+            <p class="k-uitleg" id="k-uitleg" hidden></p>
+            <div class="k-video" id="k-video"></div>
+            <div class="verloop" id="k-verloop"></div>
             <p class="vorige" id="vorige" hidden></p>
             <div class="tellers" id="tellers"></div>
             <label class="veld" for="zwaarte">Hoe zwaar voelde het? <output id="zwaarte-uit" for="zwaarte"></output></label>
@@ -201,10 +210,26 @@
         </section>
 
         <section class="paneel" aria-labelledby="k-hist">
-          <h2 id="k-hist">Laatste vier weken</h2>
-          <div class="staven" id="staven"></div>
-          <div id="lijst"></div>
-          <div class="acties">
+          <h2 id="k-hist">Voortgang</h2>
+          <p class="v-sinds" id="v-sinds"></p>
+          <div class="voorbeeldbalk" id="v-voorbeeld" hidden>
+            <span>Voorbeeld met verzonnen getallen</span>
+            <button type="button" class="link" id="v-sluit-voorbeeld">Sluiten</button>
+          </div>
+          <div class="v-leeg" id="v-leeg">
+            <p class="leeg">Nog niets gelogd.</p>
+            <button type="button" class="knop licht smal" id="v-toon-voorbeeld">Bekijk een voorbeeld</button>
+          </div>
+          <div id="v-inhoud" hidden>
+            <div class="cijfers" id="v-cijfers"></div>
+            <h3 class="dagkop">Per week</h3>
+            <div class="weken" id="v-weken"></div>
+            <p class="vorige" id="v-week-uit"></p>
+            <h3 class="dagkop">Per oefening</h3>
+            <div class="dagkeus" id="v-dagen" role="group" aria-label="Welke dag"></div>
+            <ul class="v-lijst" id="v-oef"></ul>
+          </div>
+          <div class="acties" id="v-acties">
             <button type="button" class="knop licht" id="download">Download als CSV</button>
             <button type="button" class="knop tekst" id="wis">Alles wissen</button>
           </div>
@@ -216,16 +241,67 @@
         </section>
       </div>
 
+      <!-- Testen: de eigen uitslagen, het record en het verloop (inhoud.js: bewegen.testen) -->
+      <div id="deel-testen" hidden>
+        <section class="paneel" aria-labelledby="k-testen">
+          <h2 id="k-testen">Jouw testen</h2>
+          <p class="v-sinds" id="tst-volgende"></p>
+          <p class="leeg" id="tst-leeg">Nog geen uitslagen.</p>
+          <ul class="v-lijst" id="tst-lijst"></ul>
+        </section>
+
+        <section class="paneel" aria-labelledby="k-tst-in">
+          <h2 id="k-tst-in">Uitslag invullen</h2>
+          <form id="tst-form" novalidate>
+            <label class="veld" for="tst-datum">Testdag</label>
+            <input type="date" id="tst-datum">
+            <div id="tst-velden"></div>
+            <button type="submit" class="knop vol">Opslaan</button>
+          </form>
+          <div class="log-deel" id="tst-deel" hidden>
+            <label class="vink"><input type="checkbox" id="tst-delen"> Deel mijn uitslagen met de begeleider</label>
+            <p class="klein" id="tst-delen-stand" role="status"></p>
+          </div>
+        </section>
+      </div>
+
       <!-- Overzicht: alleen voor begeleiders, als er een gedeelde opslag is -->
       <div id="deel-overzicht" hidden>
         <section class="paneel" aria-labelledby="k-overzicht">
-          <h2 id="k-overzicht">Wie heeft wat gedaan</h2>
+          <h2 id="k-overzicht">Hoe gaat het</h2>
           <div class="teamkeus" id="ov-team" role="group" aria-label="Welk team" hidden></div>
+          <div class="dagkeus" id="ov-weergave" role="group" aria-label="Weergave">
+            <button type="button" data-ov="spelers" aria-pressed="true">Per speler</button>
+            <button type="button" data-ov="trainingen" aria-pressed="false">Per training</button>
+            <button type="button" data-ov="testen" aria-pressed="false">Testen</button>
+          </div>
           <p class="zoek-stand" id="ov-stand" role="status"></p>
           <div id="ov-uit"></div>
-          <p class="klein">Hier staan alleen spelers die hun logboek delen. Het getal is het aantal dagen met een gelogde oefening.</p>
+          <p class="klein" id="ov-noot"></p>
         </section>
       </div>
+    </section>
+
+    <!-- Wedstrijd: de analyse van de livestream (wedstrijden.js, getekend door wedstrijd.js) -->
+    <section id="wedstrijd" class="scherm" aria-labelledby="wd-titel" hidden>
+      <div class="held">
+        <p class="kicker">Wedstrijd</p>
+        <h1 id="wd-titel"></h1>
+        <p class="intro" id="wd-intro"></p>
+      </div>
+
+      <div class="wd-keus" id="wd-keus" role="group" aria-label="Welke wedstrijd" hidden></div>
+      <div class="wd-score" id="wd-score"></div>
+
+      <div class="takken plak" id="wd-wissel" role="group" aria-label="Onderdeel van de wedstrijd">
+        <button type="button" data-wdeel="overzicht">Overzicht</button>
+        <button type="button" data-wdeel="schoten">Schoten</button>
+        <button type="button" data-wdeel="volhouden">Volhouden</button>
+      </div>
+
+      <div id="wd-deel-overzicht"></div>
+      <div id="wd-deel-schoten" hidden></div>
+      <div id="wd-deel-volhouden" hidden></div>
     </section>
 
   </main>
@@ -240,6 +316,10 @@
     <svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 9v6M6 6v12M18 6v12M21 9v6M6 12h12"/></svg>
     Bewegen
   </button>
+  <button type="button" data-scherm="wedstrijd" hidden>
+    <svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M18 3v18M15 21h6M4 6h11M5 6l1.6 5h6.8L15 6"/></svg>
+    Wedstrijd
+  </button>
 </nav>
 
 <p class="melding" id="melding" role="status" aria-live="polite"></p>
@@ -249,6 +329,8 @@
 <script src="producten.js"></script>
 <script src="inhoud.js"></script>
 <script src="zoek.js"></script>
+<script src="wedstrijden.js"></script>
+<script src="wedstrijd.js"></script>
 <script src="app.js"></script>
 </body>
 </html>

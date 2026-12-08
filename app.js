@@ -1,6 +1,6 @@
-// Teamgids: het voedingsschema per dagtype, de productzoeker, de agenda en het logboek.
+// Teamgids: het voedingsschema per dagtype, de productzoeker, de agenda, het logboek en de testen.
 // Teksten en instellingen staan in inhoud.js, de voedingswaarden in producten.js.
-// Wat een speler invult (gewicht, logboek) blijft op het eigen toestel (localStorage).
+// Wat een speler invult (gewicht, logboek, testuitslagen) blijft op het eigen toestel (localStorage).
 
 (function () {
   'use strict';
@@ -91,10 +91,17 @@
   // ---------- Schermen ----------
 
   var schermen = { voeding: $('#voeding'), bewegen: $('#bewegen') };
+  // De wedstrijdanalyse (wedstrijd.js) krijgt alleen een knop als er een wedstrijd in wedstrijden.js staat.
+  var WEDSTRIJD = window.TeamgidsWedstrijd;
+  if (WEDSTRIJD && WEDSTRIJD.heeft()) {
+    schermen.wedstrijd = $('#wedstrijd');
+    $('.tabs [data-scherm="wedstrijd"]').hidden = false;
+    $('.tabs').classList.add('drie');
+  }
   var tabs = doc.querySelectorAll('.tabs button');
 
   function toon(naam, naarBoven) {
-    if (!schermen[naam]) naam = 'voeding';
+    if (!Object.prototype.hasOwnProperty.call(schermen, naam)) naam = 'voeding';
     Object.keys(schermen).forEach(function (n) { schermen[n].hidden = n !== naam; });
     tabs.forEach(function (t) {
       if (t.dataset.scherm === naam) t.setAttribute('aria-current', 'page');
@@ -102,7 +109,9 @@
     });
     if (location.hash !== '#' + naam) history.replaceState(null, '', '#' + naam);
     if (naarBoven !== false) window.scrollTo(0, 0);
-    if (naam === 'voeding') toonVDeel(vdeel); else toonDeel(deel);
+    if (naam === 'voeding') toonVDeel(vdeel);
+    else if (naam === 'bewegen') toonDeel(deel);
+    else WEDSTRIJD.toon();
   }
 
   tabs.forEach(function (t) { t.addEventListener('click', function () { toon(t.dataset.scherm); }); });
@@ -1043,7 +1052,9 @@
 
   var B = INHOUD.bewegen;
   var DSLEUTEL = 'teamgids.deel.v1';
-  var deel = lees(DSLEUTEL, 'agenda') === 'logboek' ? 'logboek' : 'agenda';
+  var DELEN = ['agenda', 'logboek', 'testen', 'overzicht'];
+  var deel = lees(DSLEUTEL, 'agenda');
+  if (DELEN.indexOf(deel) < 0) deel = 'agenda';
   var deelKnoppen = doc.querySelectorAll('#b-wissel button');
 
   // ---------- De gedeelde opslag ----------
@@ -1083,6 +1094,11 @@
           ik.team = a.team;
           bewaar(WSLEUTEL, ik);
         }
+        // Aan de begeleiderscode ziet de opslag welk team een begeleider ziet ('beide', '1' of '2').
+        if (a.bteam && ik && ik.begeleider && !('code' in bericht) && ik.bteam !== a.bteam) {
+          ik.bteam = a.bteam;
+          bewaar(WSLEUTEL, ik);
+        }
         return a;
       });
   }
@@ -1111,12 +1127,15 @@
     if (naam === 'overzicht' && !magOverzicht()) naam = 'agenda';
     deel = naam;
     bewaar(DSLEUTEL, naam);
-    ['agenda', 'logboek', 'overzicht'].forEach(function (d) { $('#deel-' + d).hidden = d !== naam; });
+    DELEN.forEach(function (d) { $('#deel-' + d).hidden = d !== naam; });
     deelKnoppen.forEach(function (k) {
       if (k.dataset.deel === 'overzicht') k.hidden = !magOverzicht();
       k.setAttribute('aria-pressed', String(k.dataset.deel === naam));
     });
-    if (naam === 'agenda') tekenAgenda(); else if (naam === 'logboek') tekenLogboek(); else tekenOverzicht();
+    if (naam === 'agenda') tekenAgenda();
+    else if (naam === 'logboek') tekenLogboek();
+    else if (naam === 'testen') { tekenTesten(); werkGedeeldeTestenBij(); }
+    else tekenOverzicht();
   }
 
   deelKnoppen.forEach(function (k) { k.addEventListener('click', function () { toonDeel(k.dataset.deel); }); });
@@ -1348,7 +1367,8 @@
     nu.textContent = '';
     if (bekend) {
       nu.append('Je doet mee als ', maak('b', { tekst: ik.naam }),
-        ik.begeleider ? ' (begeleider). ' : ik.team ? ' (team ' + ik.team + '). ' : '. ',
+        ik.begeleider ? ' (begeleider' + (ik.bteam === '1' || ik.bteam === '2' ? ' van team ' + ik.bteam : '') + '). '
+          : ik.team ? ' (team ' + ik.team + '). ' : '. ',
         maak('button', { type: 'button', class: 'link', tekst: 'Wijzig', onclick: function () {
           $('#wie-form').hidden = false;
           vulWieForm();
@@ -1497,6 +1517,7 @@
       vraag({ soort: 'haal', naam: nieuw.naam, code: nieuw.code, bcode: nieuw.bcode }).then(function (a) {
         if (nieuw.begeleider && !a.begeleider) { meld(foutTekst({ fout: 'begeleider' })); return; }
         nieuw.team = a.team || '';
+        nieuw.bteam = a.bteam || '';
         ik = nieuw;
         bewaar(WSLEUTEL, ik);
         onthoud(a);
@@ -1508,6 +1529,7 @@
     doc.addEventListener('visibilitychange', function () {
       if (doc.hidden || !ADRES) return;
       werkGedeeldLogBij();
+      werkGedeeldeTestenBij();
       if (!schermen.bewegen.hidden && deel === 'agenda' && !opSlot()) {
         agendaOpslag.haal().then(tekenAlles).catch(function () {});
       }
@@ -1585,8 +1607,12 @@
   function stand(n) {
     return n < B.weekdoel.min ? 'onder' : n > B.weekdoel.max ? 'boven' : 'binnen';
   }
+  // 'herhalingen per been' (zo komt het uit het Sheet) wordt 'herh. per been'.
+  function eenheidKort(e) {
+    return String(e || '').replace(/^herhalingen\b/, 'herh.').replace(/^seconden\b/, 'sec').replace(/^meter\b/, 'm');
+  }
   function hoeveel(r) {
-    return r.sets + ' × ' + r.aantal + ' ' + (r.eenheid === 'herhalingen' ? 'herh.' : r.eenheid === 'seconden' ? 'sec' : r.eenheid);
+    return r.sets + ' × ' + r.aantal + ' ' + eenheidKort(r.eenheid) + (r.per ? ' per ' + r.per : '');
   }
 
   function tekenWeek(lijst) {
@@ -1620,57 +1646,241 @@
     });
   }
 
-  function tekenHistorie(lijst) {
-    var doel = B.weekdoel;
-    var staven = $('#staven');
-    staven.textContent = '';
-    var band = maak('span', { class: 'band' });
-    // Het tekenvlak is de hoogte min 16 px boven en 24 px onder (zie .staven in stijl.css).
-    band.style.bottom = 'calc(24px + (100% - 40px) * ' + (doel.min / 7) + ')';
-    band.style.height = 'calc((100% - 40px) * ' + ((doel.max - doel.min) / 7) + ')';
-    staven.append(band);
+  // ---------- Voortgang: alles vanaf de eerste keer loggen ----------
+  //
+  // Drie cijfers, een staaf per week en per oefening het verloop. Het voorbeeld toont
+  // verzonnen getallen; die worden nergens bewaard en nooit gedeeld.
 
-    var dezeMa = maandag(new Date());
-    for (var w = 3; w >= 0; w--) {
-      var ma = plus(dezeMa, -7 * w);
-      var n = Object.keys(dagenIn(lijst, ma)).length;
-      var blok = maak('i');
-      blok.style.height = (n / 7 * 100) + '%';
-      staven.append(maak('div', { class: 'staaf ' + stand(n) + (w === 0 ? ' huidig' : ''), 'aria-label': 'week ' + weeknr(ma) + ': ' + n + ' dagen' },
-        maak('b', { tekst: String(n) }), blok,
-        maak('small', { tekst: w === 0 ? 'deze week' : 'week ' + weeknr(ma) })));
-    }
+  var voorbeeldAan = false;
+  var vDag = null;    // welke dag bij 'Per oefening'
+  var vOpen = null;   // welke oefening daar openstaat
+  var vAlles = false; // alle keren van die oefening tonen, of alleen de laatste
 
-    var vak = $('#lijst');
-    vak.textContent = '';
-    if (!lijst.length) {
-      vak.append(maak('p', { class: 'leeg', tekst: 'Nog niets gelogd. Kies hierboven een oefening.' }));
-    } else {
-      var gesorteerd = lijst.slice().sort(function (a, b) { return a.datum < b.datum ? 1 : a.datum > b.datum ? -1 : (a.id < b.id ? 1 : -1); });
-      var laatste = '';
-      gesorteerd.slice(0, 20).forEach(function (r) {
-        if (r.datum !== laatste) { vak.append(maak('h3', { class: 'dagkop', tekst: dagTekst(r.datum) })); laatste = r.datum; }
-        vak.append(maak('div', { class: 'logregel' },
-          maak('span', { class: 'wat', tekst: r.naam }),
-          maak('span', { class: 'hoe', tekst: hoeveel(r) + ' · zwaarte ' + r.zwaarte }),
-          maak('button', { type: 'button', class: 'weg', 'aria-label': r.naam + ' van ' + dagTekst(r.datum) + ' verwijderen', tekst: '×',
-            onclick: function () { verwijder(r.id); } })));
-      });
-      if (gesorteerd.length > 20) {
-        vak.append(maak('p', { class: 'klein', tekst: 'En ' + (gesorteerd.length - 20) + ' eerdere. Die staan in de download.' }));
-      }
-    }
-    $('#download').disabled = !lijst.length;
-    $('#wis').hidden = !lijst.length;
+  function tekenVoortgang(lijst) {
+    var data = voorbeeldAan ? voorbeeldLog() : lijst;
+    var leeg = !data.length;
+    $('#v-voorbeeld').hidden = !voorbeeldAan;
+    $('#v-leeg').hidden = !leeg;
+    $('#v-inhoud').hidden = leeg;
+    $('#v-acties').hidden = voorbeeldAan || !lijst.length;
     // Alleen als het toestel niets kan bewaren (bijvoorbeeld privé surfen) staat er een waarschuwing.
     $('#opslag-noot').hidden = opslagWerkt;
+    $('#v-sinds').textContent = '';
+    if (leeg) return;
+
+    var eerste = data.slice().sort(opVolgorde)[0].datum;
+    var weken = [];
+    for (var ma = maandag(vanIso(eerste)), nu = maandag(new Date()); ma <= nu; ma = plus(ma, 7)) {
+      weken.push({ ma: ma, n: Object.keys(dagenIn(data, ma)).length, dagen: dagenIn(data, ma) });
+    }
+    $('#v-sinds').textContent = 'Sinds ' + dagTekst(eerste) + ' · ' + weken.length + (weken.length === 1 ? ' week' : ' weken');
+
+    // De drie cijfers. Deze week telt bij 'in de range' pas mee als hij er al in zit.
+    var dagen = {};
+    data.forEach(function (r) { dagen[r.datum] = true; });
+    var aantal = Object.keys(dagen).length;
+    var telt = weken.filter(function (w, i) { return i < weken.length - 1 || w.n >= B.weekdoel.min; });
+    var raak = telt.filter(function (w) { return stand(w.n) === 'binnen'; }).length;
+    var cijfers = $('#v-cijfers');
+    cijfers.textContent = '';
+    [[String(aantal), '', aantal === 1 ? 'training' : 'trainingen'],
+      [getal1(aantal / weken.length), '', 'per week'],
+      [telt.length ? String(raak) : '–', telt.length ? ' van ' + telt.length : '', 'weken in de range']].forEach(function (c) {
+      cijfers.append(maak('div', { class: 'cijfer' },
+        maak('b', null, c[0], c[1] ? maak('span', { class: 'van', tekst: c[1] }) : null),
+        maak('small', { tekst: c[2] })));
+    });
+
+    tekenWeken(weken);
+    tekenPerOefening(data);
+  }
+
+  // Een staaf per week, van de eerste week tot nu. De band is de range; bij veel weken schuift
+  // de rij opzij en staat deze week rechts in beeld. Tik op een staaf voor de dagen van die week.
+  function tekenWeken(weken) {
+    var doel = B.weekdoel;
+    var top = Math.max(doel.max + 1, Math.max.apply(null, weken.map(function (w) { return w.n; })));
+    var vak = $('#v-weken'), uit = $('#v-week-uit');
+    vak.textContent = '';
+    var binnen = maak('div', { class: 'weken-binnen' });
+    // De band loopt een halve dag onder het minimum tot een halve dag boven het maximum,
+    // zodat de staven die erin vallen er ook echt in eindigen. Tekenvlak: 16 px boven, 18 px onder.
+    var band = maak('span', { class: 'band' });
+    band.style.bottom = 'calc(18px + (100% - 34px) * ' + ((doel.min - 0.5) / top) + ')';
+    band.style.height = 'calc((100% - 34px) * ' + ((doel.max - doel.min + 1) / top) + ')';
+    binnen.append(band);
+
+    var knoppen = [];
+    function toon(i) {
+      knoppen.forEach(function (k, j) { k.setAttribute('aria-pressed', String(j === i)); });
+      var w = weken[i];
+      var namen = Object.keys(w.dagen).sort().map(weekdag).join(', ');
+      uit.textContent = (i === weken.length - 1 ? 'Deze week' : 'Week ' + weeknr(w.ma) + ', vanaf ' + kortDatum(iso(w.ma))) + ': ' +
+        w.n + (w.n === 1 ? ' dag' : ' dagen') + (w.n ? ' (' + namen + ')' : '');
+    }
+    var vorigeMaand = -1;
+    weken.forEach(function (w, i) {
+      var maand = plus(w.ma, 3).getMonth();   // de maand van de donderdag, zoals bij weeknummers
+      var staaf = maak('i');
+      staaf.style.height = (w.n / top * 100) + '%';
+      var k = maak('button', {
+        type: 'button', class: 'wk ' + stand(w.n),
+        'aria-label': (i === weken.length - 1 ? 'deze week' : 'week ' + weeknr(w.ma)) + ': ' + w.n + (w.n === 1 ? ' dag' : ' dagen'),
+        onclick: function () { toon(i); }
+      },
+        maak('span', { class: 'wk-vlak' }, w.n ? maak('b', { tekst: String(w.n) }) : null, staaf),
+        maak('small', { tekst: maand !== vorigeMaand ? MAANDEN[maand] : '' }));
+      vorigeMaand = maand;
+      knoppen.push(k);
+      binnen.append(k);
+    });
+    vak.append(binnen);
+    toon(weken.length - 1);
+    vak.scrollLeft = vak.scrollWidth;
+  }
+
+  // Per oefening: hoe vaak, het verloop in het klein en het laatste gewicht (of aantal).
+  // Tik op een oefening voor de grote grafiek en alle keren.
+  function tekenPerOefening(data) {
+    var groepen = {}, volgorde = [];
+    data.forEach(function (r) {
+      var o = oefening(r.oefening);
+      var sleutel = o ? o.id : 'naam:' + r.naam;
+      if (!groepen[sleutel]) { groepen[sleutel] = { sleutel: sleutel, o: o, naam: o ? o.naam : r.naam, dag: o ? o.dag : 'overig', regels: [] }; volgorde.push(sleutel); }
+      groepen[sleutel].regels.push(r);
+    });
+    var lijstAlle = volgorde.map(function (s) { return groepen[s]; });
+    lijstAlle.forEach(function (g) { g.regels.sort(opVolgorde); });
+
+    // Welke dagen er zijn (alleen dagen met iets gelogd), en welke er open staat.
+    var dagIds = KR.dagen.map(function (d) { return d.id; }).filter(function (id) {
+      return lijstAlle.some(function (g) { return g.dag === id; });
+    });
+    if (lijstAlle.some(function (g) { return g.dag === 'overig'; })) dagIds.push('overig');
+    if (dagIds.indexOf(vDag) < 0) {
+      var recent = lijstAlle.slice().sort(function (a, b) { return opVolgorde(a.regels[a.regels.length - 1], b.regels[b.regels.length - 1]); }).pop();
+      vDag = recent.dag;
+    }
+    var keus = $('#v-dagen');
+    keus.textContent = '';
+    keus.hidden = dagIds.length < 2;
+    dagIds.forEach(function (id) {
+      keus.append(maak('button', {
+        type: 'button', 'aria-pressed': String(id === vDag), tekst: id === 'overig' ? 'Overig' : dagVan(id).naam,
+        onclick: function () { vDag = id; vOpen = null; vAlles = false; tekenPerOefening(data); }
+      }));
+    });
+
+    // Schemavolgorde; oefeningen die niet (meer) in het schema staan op naam.
+    var rijen = vDag === 'overig'
+      ? lijstAlle.filter(function (g) { return g.dag === 'overig'; }).sort(function (a, b) { return a.naam.localeCompare(b.naam, 'nl'); })
+      : dagVan(vDag).oefeningen.map(function (o) { return groepen[o.id]; }).filter(Boolean);
+
+    var ul = $('#v-oef');
+    ul.textContent = '';
+    var openDetail = null, openGroep = null;
+    rijen.forEach(function (g, nr) {
+      var regels = g.regels;
+      var laatste = regels[regels.length - 1];
+      var metKg = metGewicht(regels, g.o);
+      var reeks = metKg ? regels.filter(function (r) { return r.gewicht > 0; }) : regels;
+      var waarden = reeks.slice(-12).map(function (r) { return metKg ? r.gewicht : r.sets * r.aantal; });
+      var nuKg = metKg ? reeks[reeks.length - 1].gewicht : 0;
+      var verschil = metKg ? nuKg - reeks[0].gewicht : 0;
+      var open = vOpen === g.sleutel;
+      var id = 'v-detail-' + nr;
+      var detail = maak('div', { class: 'v-detail', id: id, hidden: !open });
+      var knop = maak('button', {
+        type: 'button', class: 'v-rij', 'aria-expanded': String(open), 'aria-controls': id,
+        onclick: function () { vOpen = open ? null : g.sleutel; vAlles = false; tekenPerOefening(data); }
+      },
+        maak('span', { class: 'v-naam' },
+          maak('b', { tekst: g.naam }),
+          maak('small', { tekst: regels.length + ' keer · laatst ' + kortDatum(laatste.datum) })),
+        sparklijn(waarden),
+        maak('span', { class: 'v-waarde' },
+          maak('b', { tekst: metKg ? kg(nuKg) : laatste.sets + ' × ' + laatste.aantal }),
+          verschil ? maak('small', { tekst: (verschil > 0 ? '▲ ' : '▼ ') + kg(Math.abs(verschil)) }) : null),
+        maak('span', { class: 'pijl', 'aria-hidden': 'true' }));
+      ul.append(maak('li', { class: 'v-oef' + (open ? ' open' : '') }, knop, detail));
+      if (open) { openDetail = detail; openGroep = g; }
+    });
+
+    // De open oefening: eerst in beeld, dan tekenen (de grafiek meet de breedte).
+    if (openDetail) {
+      var uit = maak('p', { class: 'vorige' });
+      var grafiekDeel = grafiek(openGroep.regels, openGroep.o, uit, 'Laatst', openDetail.clientWidth);
+      if (grafiekDeel) openDetail.append(grafiekDeel);
+      openDetail.append(uit);
+      var keren = openGroep.regels.slice().reverse();
+      var kort = 5;
+      (vAlles ? keren : keren.slice(0, kort)).forEach(function (r) {
+        openDetail.append(maak('div', { class: 'logregel' },
+          maak('span', { class: 'wat', tekst: dagTekst(r.datum) }),
+          maak('span', { class: 'hoe', tekst: logTekst(r) }),
+          voorbeeldAan ? null : maak('button', { type: 'button', class: 'weg', 'aria-label': r.naam + ' van ' + dagTekst(r.datum) + ' verwijderen', tekst: '×',
+            onclick: function () { verwijder(r.id); } })));
+      });
+      if (!vAlles && keren.length > kort) {
+        openDetail.append(maak('button', { type: 'button', class: 'link v-meer', tekst: 'Alle ' + keren.length + ' keer tonen',
+          onclick: function () { vAlles = true; tekenPerOefening(data); } }));
+      }
+    }
+  }
+
+  // Het voorbeeld: elf weken met dag A op maandag en dag B op woensdag, een week vrij, een week
+  // alleen A en een week met een extra training. De getallen zijn verzonnen.
+  var VB_GEWICHT = { 'a-trapbar': 50, 'a-rdl': 12, 'a-pallof': 10, 'a-bridge': 10, 'a-carry': 16,
+    'b-mbsquat': 3, 'b-mbrotatie': 3, 'b-bulgarian': 10, 'b-landmine': 15, 'b-optrekken': 2.5, 'b-woodchop': 10 };
+  // Per week de dagen na maandag waarop getraind is (0 = ma, 2 = wo, 5 = za); de laatste is deze week.
+  var VB_PLAN = [[0, 2], [0, 2], [0, 2], [0], [0, 2], [0, 2], [], [0, 2], [0, 2, 5], [0, 2], [0]];
+
+  function voorbeeldLog() {
+    var uit = [], nr = 0, keer = {};
+    var nu = new Date(), vandaag = iso(nu);
+    var start = plus(maandag(nu), -7 * (VB_PLAN.length - 1));
+    VB_PLAN.forEach(function (week, w) {
+      week.forEach(function (d, j) {
+        var datum = iso(plus(start, w * 7 + d));
+        if (datum > vandaag) return;
+        var dag = KR.dagen[j % KR.dagen.length];
+        var k = keer[dag.id] = (keer[dag.id] || 0) + 1;
+        k--;
+        dag.oefeningen.forEach(function (o, i) {
+          var m = String(o.dosering || '').match(/[x×]\s*(\d+)(?:\s*[–-]\s*(\d+))?/i);
+          var hoog = m && m[2] ? Number(m[2]) : o.aantal;
+          var stap = o.stap || 1;
+          var aantal = o.gewicht ? Math.min(hoog, o.aantal + (k % 3) * stap) : Math.min(hoog, o.aantal + Math.floor(k / 3) * stap);
+          var gewicht = null;
+          if (o.gewicht) {
+            var gs = o.gewichtStap || 2.5;
+            var eerstZonder = /leeg/.test(o.gewicht) ? 2 : 0;
+            if (k >= eerstZonder) gewicht = (VB_GEWICHT[o.id] || 10) + gs * Math.floor((k - eerstZonder) / (gs <= 1 ? 3 : 2));
+          }
+          uit.push({ id: 'voorbeeld' + (nr++), datum: datum, oefening: o.id, dag: dag.id, naam: o.naam, eenheid: o.eenheid, per: o.per,
+            sets: o.sets, aantal: aantal, gewicht: gewicht, zwaarte: 5 + (k + i) % 4 });
+        });
+      });
+    });
+    return uit;
+  }
+
+  function toonVoorbeeld(aan) {
+    voorbeeldAan = aan;
+    vDag = null;
+    vOpen = null;
+    vAlles = false;
+    tekenVoortgang(leesLog());
+    tekenDelen();
+    $('#k-hist').scrollIntoView({ behavior: rustig ? 'auto' : 'smooth', block: 'start' });
   }
 
   function tekenLogboek() {
     var lijst = leesLog();
     tekenWeek(lijst);
-    tekenHistorie(lijst);
-    toonVorige();
+    tekenVoortgang(lijst);
+    tekenSchema();
+    if (openId && oefening(openId)) tekenVerloop(oefening(openId));
     tekenDelen();
     werkGedeeldLogBij();
   }
@@ -1692,7 +1902,7 @@
   }
 
   function tekenDelen() {
-    $('#log-deel').hidden = !ADRES;
+    $('#log-deel').hidden = !ADRES || voorbeeldAan;
     if (!ADRES) return;
     var open = nogTeDelen().length;
     $('#log-delen').checked = logDelen.aan;
@@ -1720,7 +1930,8 @@
     if (open.length) {
       keten = keten.then(function () {
         return vraag({ soort: 'log', regels: open.map(function (r) {
-          return { id: r.id, datum: r.datum, oefening: r.naam, sets: r.sets, aantal: r.aantal, eenheid: r.eenheid, zwaarte: r.zwaarte };
+          return { id: r.id, datum: r.datum, oefening: r.naam, sets: r.sets, aantal: r.aantal,
+            eenheid: r.eenheid + (r.per ? ' per ' + r.per : ''), gewicht: r.gewicht > 0 ? r.gewicht : '', zwaarte: r.zwaarte };
         }) });
       }).then(function () {
         var klaar = open.map(function (r) { return r.id; });
@@ -1780,91 +1991,754 @@
     });
   }
 
+  // ---------- Testen ----------
+  //
+  // Om de zes tot acht weken dezelfde tests (inhoud.js: bewegen.testen). De speler vult zijn
+  // uitslagen in en ziet per test de laatste, zijn record en of hij vooruit is gegaan.
+  // Eén regel per uitslag: { id, datum, test, kant, waarde }; kant is '' of links/rechts.
+  // Delen gaat zoals bij het logboek: alleen als de speler het zelf aanzet.
+
+  var T = B.testen || { lijst: [] };
+  var TSLEUTEL = 'teamgids.testen.v1';
+  var TDSLEUTEL = 'teamgids.testdelen.v1';
+  var tOpen = null;   // de test die openstaat
+
+  function leesTesten() {
+    var lijst = lees(TSLEUTEL, []);
+    return Array.isArray(lijst) ? lijst.filter(function (r) {
+      return r && r.test && r.waarde > 0 && /^\d{4}-\d{2}-\d{2}$/.test(r.datum);
+    }) : [];
+  }
+  function testVan(id) { return T.lijst.filter(function (t) { return t.id === id; })[0] || null; }
+  function kantenVan(t) { return t.kanten ? ['links', 'rechts'] : ['']; }
+  function kantKort(k) { return k === 'links' ? 'L' : k === 'rechts' ? 'R' : ''; }
+  // Een uitslag met het vaste aantal decimalen: '1,90 s', '152 cm'.
+  function tstGetal(t, x) { return Number(x).toFixed(t.decimalen || 0).replace('.', ','); }
+  function tstTekst(t, x) { return tstGetal(t, x) + ' ' + t.eenheid; }
+  function isBeter(t, a, b) { return t.beter === 'lager' ? a < b : a > b; }
+
+  // De uitslagen van één test en één kant, op volgorde van datum.
+  function reeksVan(regels, t, kant) {
+    return regels.filter(function (r) { return r.test === t.id && (r.kant || '') === kant; })
+      .sort(function (a, b) { return a.datum < b.datum ? -1 : a.datum > b.datum ? 1 : 0; });
+  }
+  function recordVan(t, reeks) {
+    return reeks.reduce(function (best, r) { return !best || isBeter(t, r.waarde, best.waarde) ? r : best; }, null);
+  }
+
+  // Ten opzichte van de vorige keer: { tekst: '0,04 s sneller', soort: 'beter' }.
+  function verschilTekst(t, nu, vorige) {
+    var f = Math.pow(10, t.decimalen || 0);
+    var d = Math.round((nu - vorige) * f) / f;
+    if (!d) return { tekst: 'gelijk', soort: '' };
+    var beter = isBeter(t, nu, vorige);
+    return { tekst: tstTekst(t, Math.abs(d)) + ' ' + (t.woorden || ['beter', 'minder'])[beter ? 0 : 1], soort: beter ? 'beter' : 'minder' };
+  }
+
+  // Het verschil tussen links en rechts, in procenten van de beste kant.
+  function kantVerschil(t, l, r) {
+    var hoog = Math.max(l, r), laag = Math.min(l, r);
+    return Math.round((hoog - laag) / (t.beter === 'lager' ? laag : hoog) * 100);
+  }
+
+  // Per testdag de uitslagen van beide kanten samen: [{ datum, links: r, rechts: r }].
+  function testDagen(reeksen, kanten) {
+    var per = {};
+    reeksen.forEach(function (rs, j) {
+      rs.forEach(function (r) { (per[r.datum] = per[r.datum] || { datum: r.datum })[kanten[j] || 'een'] = r; });
+    });
+    return Object.keys(per).sort().map(function (d) { return per[d]; });
+  }
+  function dagUitslag(t, dag, kanten) {
+    return kanten.map(function (k) {
+      var r = dag[k || 'een'];
+      return r ? (k ? kantKort(k) + ' ' + tstGetal(t, r.waarde) : tstGetal(t, r.waarde)) : null;
+    }).filter(Boolean).join(' · ') + ' ' + t.eenheid;
+  }
+
+  function volgendeTekst(regels) {
+    var w = T.weken || [6, 8];
+    var vandaag = iso(new Date());
+    if (/^\d{4}-\d{2}-\d{2}$/.test(T.volgende || '') && T.volgende >= vandaag) return 'Volgende testdag: ' + dagVol(T.volgende) + '.';
+    var laatste = regels.map(function (r) { return r.datum; }).sort().pop();
+    if (!laatste) return 'Om de ' + w[0] + ' tot ' + w[1] + ' weken.';
+    var van = iso(plus(vanIso(laatste), w[0] * 7)), tot = iso(plus(vanIso(laatste), w[1] * 7));
+    if (tot < vandaag) return 'Laatste test ' + kortDatum(laatste) + '. De volgende is aan de beurt.';
+    return 'Volgende test tussen ' + kortDatum(van) + ' en ' + kortDatum(tot) + '.';
+  }
+
+  function tekenTesten() {
+    var regels = leesTesten();
+    $('#tst-volgende').textContent = volgendeTekst(regels);
+    $('#tst-leeg').hidden = regels.length > 0;
+    var ul = $('#tst-lijst');
+    ul.textContent = '';
+    var openDetail = null, openTest = null;
+
+    T.lijst.forEach(function (t, nr) {
+      var kanten = kantenVan(t);
+      var reeksen = kanten.map(function (k) { return reeksVan(regels, t, k); });
+      var dagen = testDagen(reeksen, kanten);
+      if (!dagen.length) return;
+      var laatste = dagen[dagen.length - 1];
+      var open = tOpen === t.id;
+      var id = 'tst-detail-' + nr;
+
+      // Rechts in de rij: bij één kant het verschil met de vorige keer of 'record',
+      // bij twee kanten het verschil tussen links en rechts.
+      var onder = null;
+      if (t.kanten) {
+        if (laatste.links && laatste.rechts) {
+          var pct = kantVerschil(t, laatste.links.waarde, laatste.rechts.waarde);
+          onder = maak('small', { class: pct >= (T.verschil || 10) ? 'tst-let' : null, tekst: 'verschil ' + pct + ' %' });
+        }
+      } else {
+        var reeks = reeksen[0];
+        var nu = reeks[reeks.length - 1];
+        var rec = recordVan(t, reeks.slice(0, -1));
+        if (rec && isBeter(t, nu.waarde, rec.waarde)) onder = maak('small', { class: 'tst-record', tekst: 'record' });
+        else if (reeks.length > 1) {
+          var v = verschilTekst(t, nu.waarde, reeks[reeks.length - 2].waarde);
+          onder = maak('small', { class: v.soort ? 'tst-' + v.soort : null, tekst: v.tekst });
+        }
+      }
+      // Het lijntje (alleen bij één kant). Bij een tijd omgedraaid, zodat beter omhoog gaat.
+      var lijntje = t.kanten ? null : sparklijn(reeksen[0].slice(-8).map(function (r) { return t.beter === 'lager' ? -r.waarde : r.waarde; }));
+
+      var detail = maak('div', { class: 'v-detail', id: id, hidden: !open });
+      var knop = maak('button', {
+        type: 'button', class: 'v-rij' + (t.kanten ? ' tst-twee' : ''), 'aria-expanded': String(open), 'aria-controls': id,
+        onclick: function () { tOpen = open ? null : t.id; tekenTesten(); }
+      },
+        maak('span', { class: 'v-naam' },
+          maak('b', { tekst: t.naam }),
+          maak('small', { tekst: dagen.length + (dagen.length === 1 ? ' test' : ' testen') + ' · laatst ' + kortDatum(laatste.datum) })),
+        lijntje,
+        maak('span', { class: 'v-waarde' }, maak('b', { tekst: dagUitslag(t, laatste, kanten) }), onder),
+        maak('span', { class: 'pijl', 'aria-hidden': 'true' }));
+      ul.append(maak('li', { class: 'v-oef' + (open ? ' open' : '') }, knop, detail));
+      if (open) { openDetail = detail; openTest = { t: t, kanten: kanten, reeksen: reeksen, dagen: dagen }; }
+    });
+
+    if (openDetail) tekenTestDetail(openDetail, openTest);
+    tekenTstDelen();
+  }
+
+  // De open test: record per kant, de grafiek en alle testdagen.
+  function tekenTestDetail(vak, o) {
+    var t = o.t;
+    var records = o.kanten.map(function (k, j) {
+      var rec = recordVan(t, o.reeksen[j]);
+      return rec ? (k ? hoofdletter(k) + ': ' : '') + tstTekst(t, rec.waarde) + ' (' + kortDatum(rec.datum) + ')' : null;
+    }).filter(Boolean);
+    vak.append(maak('p', { class: 'tst-rec' }, maak('b', { tekst: 'Record' }), ' ' + records.join(' · ')));
+
+    var uit = maak('p', { class: 'vorige' });
+    var tekening = testGrafiek(t, o.reeksen, o.kanten, uit, vak.clientWidth);
+    if (tekening) vak.append(tekening);
+    vak.append(uit);
+
+    o.dagen.slice().reverse().forEach(function (d, i, alle) {
+      var hoe = dagUitslag(t, d, o.kanten);
+      if (t.kanten && d.links && d.rechts) hoe += ' · verschil ' + kantVerschil(t, d.links.waarde, d.rechts.waarde) + ' %';
+      else if (!t.kanten && alle[i + 1]) hoe += ' · ' + verschilTekst(t, d.een.waarde, alle[i + 1].een.waarde).tekst;
+      vak.append(maak('div', { class: 'logregel' },
+        maak('span', { class: 'wat', tekst: dagTekst(d.datum) }),
+        maak('span', { class: 'hoe', tekst: hoe }),
+        maak('button', { type: 'button', class: 'weg', 'aria-label': t.naam + ' van ' + dagTekst(d.datum) + ' verwijderen', tekst: '×',
+          onclick: function () { verwijderUitslag(t.id, d.datum); } })));
+    });
+  }
+
+  // Ronde streepjes op de as met een stap van 1, 2 of 5 (keer 10, 100 ...), zodat '1,90' en
+  // '1,95' er precies staan; decimalen = hoeveel cijfers achter de komma die stap nodig heeft.
+  function tstSchaal(min, max) {
+    if (max - min < 1e-9) { var m = Math.abs(max) * 0.02 || 1; min -= m; max += m; }
+    var ruw = (max - min) / 3;
+    var macht = Math.pow(10, Math.floor(Math.log(ruw) / Math.LN10));
+    var stap = [1, 2, 5, 10].map(function (f) { return f * macht; }).filter(function (x) { return x >= ruw - 1e-12; })[0];
+    return { van: Math.floor(min / stap + 1e-9) * stap, tot: Math.ceil(max / stap - 1e-9) * stap, stap: stap,
+      decimalen: Math.max(0, -Math.floor(Math.log(stap) / Math.LN10 + 1e-9)) };
+  }
+
+  // De grafiek van één test: per testdag een punt, bij twee kanten twee lijnen.
+  // Bij een tijd staat sneller hoger. Tikken of schuiven toont die testdag eronder.
+  function testGrafiek(t, reeksen, kanten, uit, breedte) {
+    var dagen = testDagen(reeksen, kanten);
+    var n = dagen.length;
+    function regelUit(i) { return dagTekst(dagen[i].datum) + ': ' + dagUitslag(t, dagen[i], kanten); }
+    uit.textContent = regelUit(n - 1);
+    if (n < 2) return null;
+
+    var alle = [];
+    reeksen.forEach(function (rs) { rs.forEach(function (r) { alle.push(r.waarde); }); });
+    var W = Math.max(240, Math.round(breedte || 300)), H = 150;
+    var L = 40, R = 66, Tp = 12, O = 24;
+    var s = tstSchaal(Math.min.apply(null, alle), Math.max.apply(null, alle));
+    var omgekeerd = t.beter === 'lager';
+    var t0 = vanIso(dagen[0].datum).getTime(), t1 = vanIso(dagen[n - 1].datum).getTime();
+    function x(datum) { return L + (vanIso(datum).getTime() - t0) / (t1 - t0) * (W - L - R); }
+    function y(v) {
+      var f = (v - s.van) / (s.tot - s.van);
+      return Tp + (omgekeerd ? f : 1 - f) * (H - Tp - O);
+    }
+
+    var tekening = svg('svg', {
+      width: W, height: H, viewBox: '0 0 ' + W + ' ' + H, class: 'verloop-svg', role: 'img', tabindex: '0',
+      'aria-label': t.naam + ': ' + regelUit(0) + '; nu ' + regelUit(n - 1) + '. Pijltjestoetsen tonen een andere testdag.'
+    });
+    for (var v = s.van; v <= s.tot + 1e-9; v += s.stap) {
+      tekening.append(svg('line', { x1: L, x2: W - R + 14, y1: y(v), y2: y(v), class: 'raster' }));
+      var label = svg('text', { x: L - 8, y: y(v) + 4, 'text-anchor': 'end', class: 'as' });
+      label.textContent = v.toFixed(s.decimalen).replace('.', ',');
+      tekening.append(label);
+    }
+    [[0, 'start'], [n - 1, 'end']].forEach(function (p) {
+      var tx = svg('text', { x: x(dagen[p[0]].datum), y: H - 6, 'text-anchor': p[1], class: 'as' });
+      tx.textContent = kortDatum(dagen[p[0]].datum);
+      tekening.append(tx);
+    });
+    var richel = svg('line', { y1: Tp - 4, y2: H - O, class: 'richel', visibility: 'hidden' });
+    tekening.append(richel);
+
+    // Per kant een lijn met stippen; het eindlabel rechts, uit elkaar als ze te dicht bij elkaar komen.
+    var stippen = [], eindY = [];
+    reeksen.forEach(function (rs, j) {
+      if (!rs.length) return;
+      var klas = kanten[j] === 'rechts' ? ' tst-r' : '';
+      if (rs.length > 1) {
+        tekening.append(svg('polyline', { points: rs.map(function (r) { return x(r.datum) + ',' + y(r.waarde); }).join(' '), class: 'lijn' + klas }));
+      }
+      rs.forEach(function (r) {
+        var c = svg('circle', { cx: x(r.datum), cy: y(r.waarde), r: 4, class: 'stip' + klas });
+        c.datum = r.datum;
+        tekening.append(c);
+        stippen.push(c);
+      });
+      var laatste = rs[rs.length - 1];
+      eindY.push({ y: y(laatste.waarde) + 4, x: x(laatste.datum) + 10, tekst: (kanten[j] ? kantKort(kanten[j]) + ' ' : '') + tstGetal(t, laatste.waarde) });
+    });
+    if (eindY.length === 2 && Math.abs(eindY[0].y - eindY[1].y) < 13) {
+      var midden = (eindY[0].y + eindY[1].y) / 2, boven = eindY[0].y <= eindY[1].y ? 0 : 1;
+      eindY[boven].y = midden - 7;
+      eindY[1 - boven].y = midden + 7;
+    }
+    eindY.forEach(function (e) {
+      var tx = svg('text', { x: e.x, y: e.y, class: 'eind' });
+      tx.textContent = e.tekst;
+      tekening.append(tx);
+    });
+
+    var gekozen = n - 1;
+    function toon(i) {
+      gekozen = i;
+      stippen.forEach(function (c) { c.setAttribute('r', c.datum === dagen[i].datum ? 6 : 4); });
+      richel.setAttribute('x1', x(dagen[i].datum));
+      richel.setAttribute('x2', x(dagen[i].datum));
+      richel.setAttribute('visibility', i === n - 1 ? 'hidden' : 'visible');
+      uit.textContent = regelUit(i);
+    }
+    function dichtstbij(ev) {
+      var vlak = tekening.getBoundingClientRect();
+      var px = (ev.clientX - vlak.left) * W / vlak.width;
+      var best = 0;
+      dagen.forEach(function (d, i) { if (Math.abs(x(d.datum) - px) < Math.abs(x(dagen[best].datum) - px)) best = i; });
+      return best;
+    }
+    tekening.addEventListener('pointerdown', function (ev) { toon(dichtstbij(ev)); });
+    tekening.addEventListener('pointermove', function (ev) { if (ev.pointerType === 'mouse' || ev.buttons) toon(dichtstbij(ev)); });
+    tekening.addEventListener('pointerleave', function (ev) { if (ev.pointerType === 'mouse') toon(n - 1); });
+    tekening.addEventListener('keydown', function (ev) {
+      if (ev.key === 'ArrowLeft' && gekozen > 0) { ev.preventDefault(); toon(gekozen - 1); }
+      if (ev.key === 'ArrowRight' && gekozen < n - 1) { ev.preventDefault(); toon(gekozen + 1); }
+    });
+
+    var titel = maak('p', { class: 'verloop-titel' }, 'Per testdag, in ' + t.eenheid + (omgekeerd ? ' (' + t.woorden[0] + ' staat hoger)' : ''));
+    if (t.kanten) titel.append(maak('span', { class: 'tst-leg' }, 'links'), maak('span', { class: 'tst-leg tst-r' }, 'rechts'));
+    var deel = doc.createDocumentFragment();
+    deel.append(titel, tekening);
+    return deel;
+  }
+
+  // ---------- Testen: invullen ----------
+  //
+  // Het formulier toont één testdag. Wat je opslaat wordt de uitslag van die dag: een veld
+  // dat je leegmaakt haalt die uitslag weg. Kies je een dag met uitslagen, dan staan die erin.
+
+  function tstVelden() { return doc.querySelectorAll('#tst-velden input'); }
+
+  function vulTstForm() {
+    var datum = $('#tst-datum').value;
+    var regels = leesTesten().filter(function (r) { return r.datum === datum; });
+    tstVelden().forEach(function (inp) {
+      var r = regels.filter(function (x) { return x.test === inp.dataset.test && (x.kant || '') === inp.dataset.kant; })[0];
+      inp.value = r ? tstGetal(testVan(r.test), r.waarde) : '';
+    });
+  }
+
+  function bouwTesten() {
+    var vak = $('#tst-velden');
+    T.lijst.forEach(function (t) {
+      var rij = maak('div', { class: 'tst-invoer' });
+      kantenVan(t).forEach(function (k) {
+        var id = 'tst-in-' + t.id + (k ? '-' + k : '');
+        rij.append(maak('label', { class: 'tst-veld', for: id },
+          k ? maak('span', { class: 'tst-kant', tekst: hoofdletter(k) }) : null,
+          maak('input', { type: 'text', inputmode: 'decimal', id: id, autocomplete: 'off', placeholder: '–',
+            'aria-label': t.naam + (k ? ', ' + k : ''), 'data-test': t.id, 'data-kant': k }),
+          maak('span', { class: 'tst-eenheid', 'aria-hidden': 'true', tekst: t.eenheid })));
+      });
+      vak.append(maak('div', { class: 'tst-groep' },
+        maak('span', { class: 'tst-naam', tekst: t.naam }),
+        t.uitleg ? maak('span', { class: 'tst-uitleg', tekst: t.uitleg }) : null,
+        rij));
+    });
+
+    var datum = $('#tst-datum');
+    datum.value = datum.max = iso(new Date());
+    datum.addEventListener('change', vulTstForm);
+
+    $('#tst-form').addEventListener('submit', function (ev) {
+      ev.preventDefault();
+      var dag = datum.value, vandaag = iso(new Date());
+      if (!/^\d{4}-\d{2}-\d{2}$/.test(dag) || dag > vandaag) dag = vandaag;
+      var ingevuld = [], fout = null;
+      tstVelden().forEach(function (inp) {
+        var s = inp.value.trim();
+        if (fout || !s) return;
+        var t = testVan(inp.dataset.test);
+        var x = parseFloat(s.replace(',', '.'));
+        if (!(x >= t.van && x <= t.tot)) { fout = inp; meld(s + ' ' + t.eenheid + ' kan niet kloppen'); return; }
+        ingevuld.push({ test: t.id, kant: inp.dataset.kant, waarde: Math.round(x * 100) / 100 });
+      });
+      if (fout) { fout.focus(); return; }
+
+      var lijst = leesTesten();
+      var vanDag = lijst.filter(function (r) { return r.datum === dag; });
+      if (!ingevuld.length && !vanDag.length) { meld('Vul een uitslag in'); return; }
+      if (!ingevuld.length && !window.confirm('Alle uitslagen van ' + dagVol(dag) + ' weghalen?')) return;
+
+      // Een nieuw record: een nieuwe of veranderde uitslag die beter is dan alles op andere
+      // dagen (en er was al eerder getest).
+      var records = [];
+      ingevuld.forEach(function (u) {
+        var t = testVan(u.test);
+        if (vanDag.some(function (r) { return r.test === u.test && (r.kant || '') === u.kant && r.waarde === u.waarde; })) return;
+        var eerder = lijst.filter(function (r) { return r.test === u.test && (r.kant || '') === u.kant && r.datum !== dag; });
+        var rec = recordVan(t, eerder);
+        if (rec && isBeter(t, u.waarde, rec.waarde) && records.indexOf(t.naam) < 0) records.push(t.naam);
+      });
+
+      var weg = [];
+      lijst = lijst.filter(function (r) {
+        if (r.datum !== dag) return true;
+        var blijft = ingevuld.some(function (u) { return u.test === r.test && u.kant === (r.kant || ''); });
+        if (!blijft) weg.push(r);
+        return blijft;
+      });
+      ingevuld.forEach(function (u) {
+        var r = lijst.filter(function (x) { return x.datum === dag && x.test === u.test && (x.kant || '') === u.kant; })[0];
+        if (r) {
+          if (r.waarde !== u.waarde) { r.waarde = u.waarde; r.gedeeld = false; }
+        } else {
+          lijst.push({ id: Date.now().toString(36) + Math.random().toString(36).slice(2, 6), datum: dag, test: u.test, kant: u.kant, waarde: u.waarde });
+        }
+      });
+      ookTestWeg(weg);
+      bewaar(TSLEUTEL, lijst);
+      meld(records.length > 1 ? 'Nieuw record op ' + records.length + ' testen!' : records.length ? 'Nieuw record: ' + records[0] + '!'
+        : ingevuld.length ? 'Uitslag bewaard' : 'Uitslagen weggehaald');
+      tekenTesten();
+      werkGedeeldeTestenBij();
+      $('#k-testen').scrollIntoView({ behavior: rustig ? 'auto' : 'smooth', block: 'start' });
+    });
+
+    $('#tst-delen').addEventListener('change', function () {
+      var aan = $('#tst-delen').checked;
+      var lijst = leesTesten();
+      if (aan && opSlot()) {
+        $('#tst-delen').checked = false;
+        meld('Vul eerst je naam en de teamcode in bij Agenda');
+        return;
+      }
+      if (aan) {
+        // Wat nog op het toestel staat wordt (opnieuw) verstuurd en hoeft dus niet meer weg.
+        var hier = lijst.map(function (r) { return r.id; });
+        testDelen.weg = testDelen.weg.filter(function (id) { return hier.indexOf(id) < 0; });
+      } else {
+        // Stoppen met delen haalt ook weg wat de begeleider al kon zien.
+        ookTestWeg(lijst);
+        bewaar(TSLEUTEL, lijst.map(function (r) { r.gedeeld = false; return r; }));
+      }
+      testDelen.aan = aan;
+      bewaar(TDSLEUTEL, testDelen);
+      tDelenFout = '';
+      tekenTstDelen();
+      werkGedeeldeTestenBij();
+    });
+    window.addEventListener('online', werkGedeeldeTestenBij);
+    vulTstForm();
+  }
+
+  function verwijderUitslag(testId, datum) {
+    var lijst = leesTesten();
+    ookTestWeg(lijst.filter(function (r) { return r.test === testId && r.datum === datum; }));
+    bewaar(TSLEUTEL, lijst.filter(function (r) { return !(r.test === testId && r.datum === datum); }));
+    if ($('#tst-datum').value === datum) vulTstForm();
+    tekenTesten();
+    werkGedeeldeTestenBij();
+    meld('Uitslag verwijderd');
+  }
+
+  // ---------- Testen delen met de begeleider ----------
+
+  var testDelen = lees(TDSLEUTEL, null) || {};
+  testDelen = { aan: !!testDelen.aan, weg: Array.isArray(testDelen.weg) ? testDelen.weg : [] };
+  var tDelenBezig = false, tDelenFout = '';
+
+  function nogTeDelenTesten() {
+    return testDelen.aan ? leesTesten().filter(function (r) { return !r.gedeeld; }) : [];
+  }
+
+  function tekenTstDelen() {
+    $('#tst-deel').hidden = !ADRES;
+    if (!ADRES) return;
+    var open = nogTeDelenTesten().length;
+    $('#tst-delen').checked = testDelen.aan;
+    $('#tst-delen-stand').textContent = tDelenFout ? tDelenFout
+      : testDelen.aan ? (open ? 'Nog ' + open + (open === 1 ? ' uitslag' : ' uitslagen') + ' te versturen.' : 'De begeleider ziet je uitslagen.')
+      : testDelen.weg.length ? 'Wat je deelde wordt weggehaald.' : '';
+  }
+
+  function ookTestWeg(regels) {
+    regels.forEach(function (r) {
+      if ((testDelen.aan || r.gedeeld) && testDelen.weg.indexOf(r.id) < 0) testDelen.weg.push(r.id);
+    });
+    bewaar(TDSLEUTEL, testDelen);
+  }
+
+  // Eerst weghalen wat verwijderd is, dan versturen wat nieuw of veranderd is.
+  function werkGedeeldeTestenBij() {
+    if (!ADRES || tDelenBezig || opSlot()) return;
+    var weg = testDelen.weg.slice(0, 200);
+    var open = nogTeDelenTesten().slice(0, 50);
+    if (!weg.length && !open.length) return;
+    tDelenBezig = true;
+
+    var keten = Promise.resolve();
+    if (weg.length) {
+      keten = keten.then(function () { return vraag({ soort: 'test-weg', ids: weg }); }).then(function () {
+        testDelen.weg = testDelen.weg.filter(function (id) { return weg.indexOf(id) < 0; });
+        bewaar(TDSLEUTEL, testDelen);
+      });
+    }
+    if (open.length) {
+      keten = keten.then(function () {
+        return vraag({ soort: 'test', regels: open.map(function (r) {
+          var t = testVan(r.test);
+          return { id: r.id, datum: r.datum, test: r.test, kant: r.kant || '', waarde: r.waarde, eenheid: t ? t.eenheid : '' };
+        }) });
+      }).then(function () {
+        // Wat intussen is aangepast (andere uitslag) gaat de volgende keer mee.
+        var klaar = open.map(function (r) { return r.id + '|' + r.waarde; });
+        bewaar(TSLEUTEL, leesTesten().map(function (r) {
+          if (klaar.indexOf(r.id + '|' + r.waarde) >= 0) r.gedeeld = true;
+          return r;
+        }));
+      });
+    }
+    keten.then(function () { return true; }, function (f) {
+      // Een opslag met een oude versie van het script kent de testen nog niet.
+      tDelenFout = f && f.fout === 'invoer' ? 'De opslag kent de testen nog niet. Meld het aan de beheerder.'
+        : f && f.fout ? 'Versturen is niet gelukt. ' + foutTekst(f)
+        : 'Nog niet verstuurd: geen verbinding. Het gaat mee zodra de app weer bereik heeft.';
+      return false;
+    }).then(function (gelukt) {
+      tDelenBezig = false;
+      if (gelukt) tDelenFout = '';
+      if (!$('#deel-testen').hidden) tekenTstDelen();
+      if (gelukt) werkGedeeldeTestenBij();
+    });
+  }
+
   // ---------- Overzicht voor de begeleider ----------
+  //
+  // Wat spelers delen, van de laatste vier weken (logboek) en alles (testen). De algemene
+  // begeleiderscode ziet beide teams, die van een team alleen dat team (koppeling/Code.gs).
+  // Drie weergaven: per speler, per training (dag) en de testen.
+
+  var ov = { regels: {}, testen: {}, sessies: [], bteam: '', weken: [], geladen: false };
+  var ovTeam = '';
+  var ovWeergave = 'spelers';
+
+  function bouwOverzicht() {
+    doc.querySelectorAll('#ov-weergave button').forEach(function (k) {
+      k.addEventListener('click', function () {
+        ovWeergave = k.dataset.ov;
+        doc.querySelectorAll('#ov-weergave button').forEach(function (b) { b.setAttribute('aria-pressed', String(b === k)); });
+        if (ov.geladen) tekenOv();
+      });
+    });
+  }
 
   function tekenOverzicht() {
     var vak = $('#ov-uit'), standEl = $('#ov-stand');
     var dezeMa = maandag(new Date());
     var weken = [3, 2, 1, 0].map(function (w) { return plus(dezeMa, -7 * w); });
     vak.textContent = '';
+    ov.geladen = false;
+    $('#ov-noot').textContent = '';
     standEl.textContent = 'Het overzicht wordt opgehaald.';
-
     $('#ov-team').hidden = true;
+
     vraag({ soort: 'overzicht', sinds: iso(weken[0]) }).then(function (a) {
-      var perNaam = {};
-      (a.regels || []).forEach(function (r) {
-        if (!r.naam || r.naam in {}) return;
-        (perNaam[r.naam] = perNaam[r.naam] || []).push(r);
-      });
-      ovRegels = perNaam;
-      tekenOvLijst(weken);
+      function perNaam(lijst) {
+        var uit = {};
+        (lijst || []).forEach(function (r) {
+          if (!r.naam || r.naam in {}) return;
+          (uit[r.naam] = uit[r.naam] || []).push(r);
+        });
+        return uit;
+      }
+      // Een opslag met een oude versie van het script geeft geen testen, agenda of team mee.
+      ov = { regels: perNaam(a.regels), testen: perNaam(a.testen), sessies: a.sessies || agendaStand.sessies || [],
+        bteam: a.bteam || 'beide', weken: weken, geladen: true };
+      tekenOv();
     }).catch(function (f) { standEl.textContent = foutTekst(f); });
   }
 
-  // De keuze 'Beide teams', 'Team 1' of 'Team 2' boven het overzicht.
-  var ovTeam = '', ovRegels = {};
-
-  // Het team van een speler: dat van zijn laatst gedeelde regel.
-  function teamVanSpeler(regels) {
-    var laatste = regels.slice().sort(function (x, y) { return x.datum < y.datum ? 1 : -1; })[0];
+  // Het team van een speler: dat van zijn laatst gedeelde regel of uitslag.
+  function teamVanSpeler(naam) {
+    var alle = (ov.regels[naam] || []).concat(ov.testen[naam] || []);
+    var laatste = alle.slice().sort(function (x, y) { return x.datum < y.datum ? 1 : -1; })[0];
     return (laatste && laatste.team) || '';
   }
 
-  function tekenOvLijst(weken) {
-    var vak = $('#ov-uit'), standEl = $('#ov-stand'), keus = $('#ov-team');
-    var alleNamen = Object.keys(ovRegels).sort(function (x, y) { return x.localeCompare(y, 'nl'); });
-    var teams = {};
-    alleNamen.forEach(function (n) { var t = teamVanSpeler(ovRegels[n]); if (t) teams[t] = true; });
-    if (!teams[ovTeam]) ovTeam = '';
+  // De dag van het krachtschema bij een oefening (A of B), op naam.
+  function dagVanOefening(naam) {
+    var o = alleOefeningen.filter(function (x) { return x.naam === naam; })[0];
+    return o ? o.dag : '';
+  }
+  function zwaarteGem(regels) {
+    var z = regels.filter(function (r) { return r.zwaarte > 0; }).map(function (r) { return r.zwaarte; });
+    return z.length ? z.reduce(function (a, b) { return a + b; }, 0) / z.length : 0;
+  }
+  function zwaartePil(z) {
+    if (!z) return null;
+    return maak('span', { class: 'ov-zw ' + (z >= 8 ? 'zwaar' : z >= 5 ? 'middel' : 'licht'), tekst: 'zwaarte ' + getal1(z) });
+  }
+  // 'Dag A · 6 oefeningen'
+  function trainingTekst(regels) {
+    var dagen = {};
+    regels.forEach(function (r) { var d = dagVanOefening(r.oefening); if (d) dagen[d] = true; });
+    var namen = KR.dagen.filter(function (d) { return dagen[d.id]; }).map(function (d) { return d.naam; });
+    return (namen.length ? namen.join(' en ') + ' · ' : '') + regels.length + (regels.length === 1 ? ' oefening' : ' oefeningen');
+  }
 
-    // De keuze staat er alleen als er spelers van beide teams delen.
+  function tekenOv() {
+    var keus = $('#ov-team');
+    var namen = Object.keys(ov.regels).concat(Object.keys(ov.testen).filter(function (n) { return !ov.regels[n]; }))
+      .sort(function (x, y) { return x.localeCompare(y, 'nl'); });
+    var teams = {};
+    namen.forEach(function (n) { var t = teamVanSpeler(n); if (t) teams[t] = true; });
+    if (ov.bteam !== 'beide') ovTeam = '';
+    else if (!teams[ovTeam]) ovTeam = '';
+
+    // De keuze staat er alleen voor wie beide teams ziet, en als er spelers van beide teams delen.
     keus.textContent = '';
-    keus.hidden = !(teams['1'] && teams['2']);
+    keus.hidden = !(ov.bteam === 'beide' && teams['1'] && teams['2']);
     [['', 'Beide teams'], ['1', 'Team 1'], ['2', 'Team 2']].forEach(function (k) {
       keus.append(maak('button', { type: 'button', class: 'chip', 'aria-pressed': String(ovTeam === k[0]), tekst: k[1],
-        onclick: function () { ovTeam = k[0]; tekenOvLijst(weken); } }));
+        onclick: function () { ovTeam = k[0]; tekenOv(); } }));
+    });
+    doc.querySelectorAll('#ov-weergave button').forEach(function (k) {
+      k.setAttribute('aria-pressed', String(k.dataset.ov === ovWeergave));
     });
 
-    var namen = alleNamen.filter(function (n) { return !ovTeam || teamVanSpeler(ovRegels[n]) === ovTeam; });
+    var gekozen = namen.filter(function (n) { return !ovTeam || teamVanSpeler(n) === ovTeam; });
+    var team = ov.bteam === '1' || ov.bteam === '2' ? ov.bteam : ovTeam;
+    // 'Team 1: 3 spelers delen ...' of, zonder team ervoor, '3 spelers delen ...'.
+    function welkTeam(tekst) { return team ? 'Team ' + team + ': ' + tekst : hoofdletter(tekst); }
+    var vak = $('#ov-uit');
     vak.textContent = '';
+    if (ovWeergave === 'trainingen') tekenOvTrainingen(gekozen, welkTeam);
+    else if (ovWeergave === 'testen') tekenOvTesten(gekozen, welkTeam);
+    else tekenOvSpelers(gekozen, welkTeam);
+  }
+
+  // Per speler: vier weken met het aantal dagen; tik op een naam voor zijn trainingen en testen.
+  function tekenOvSpelers(namen, welkTeam) {
+    var vak = $('#ov-uit'), standEl = $('#ov-stand'), weken = ov.weken;
+    $('#ov-noot').textContent = 'Het getal is het aantal dagen met een gelogde oefening.';
     if (!namen.length) {
-      standEl.textContent = 'In de laatste vier weken heeft nog niemand een logboek gedeeld.';
+      standEl.textContent = welkTeam('nog niemand deelt een logboek of testen.');
       return;
     }
-    standEl.textContent = (namen.length === 1 ? '1 speler deelt' : namen.length + ' spelers delen') + ' een logboek' +
-      (ovTeam ? ' in team ' + ovTeam : '') + '.';
-    var perNaam = ovRegels;
+    standEl.textContent = welkTeam((namen.length === 1 ? '1 speler deelt' : namen.length + ' spelers delen') + ' een logboek of testen.');
 
     var kop = maak('div', { class: 'ov-rij ov-kop', 'aria-hidden': 'true' }, maak('span'));
     weken.forEach(function (ma, i) { kop.append(maak('span', { tekst: i === 3 ? 'nu' : 'wk ' + weeknr(ma) })); });
     vak.append(kop);
 
     namen.forEach(function (naam, nr) {
-      var regels = perNaam[naam].sort(function (x, y) { return x.datum < y.datum ? 1 : -1; });
+      var regels = (ov.regels[naam] || []).slice().sort(function (x, y) { return x.datum < y.datum ? 1 : -1; });
+      var team = teamVanSpeler(naam);
       var id = 'ov-' + nr;
       var detail = maak('div', { class: 'extra', id: id, hidden: true });
       var knop = maak('button', { type: 'button', class: 'ov-naam', 'aria-expanded': 'false', 'aria-controls': id,
         onclick: function () {
           var open = detail.hidden;
+          if (open && !detail.childNodes.length) vulSpeler(detail, naam, regels);
           detail.hidden = !open;
           knop.setAttribute('aria-expanded', String(open));
         } },
-        maak('span', { class: 'pn' }, naam, teamVanSpeler(regels) ? teamLabel(teamVanSpeler(regels)) : null,
-          maak('span', { class: 'pp', tekst: 'laatst ' + dagTekst(regels[0].datum) })));
+        maak('span', { class: 'pn' }, naam, team && ov.bteam === 'beide' ? teamLabel(team) : null,
+          maak('span', { class: 'pp', tekst: regels.length ? 'laatst ' + dagTekst(regels[0].datum) : 'alleen testen' })));
       var rij = maak('div', { class: 'ov-rij' }, knop);
       weken.forEach(function (ma, i) {
         var n = Object.keys(dagenIn(regels, ma)).length;
         rij.append(maak('span', { class: 'ov-cel ' + stand(n), 'aria-label': (i === 3 ? 'deze week' : 'week ' + weeknr(ma)) + ': ' + n + (n === 1 ? ' dag' : ' dagen'), tekst: String(n) }));
       });
+      vak.append(rij, detail);
+    });
+  }
 
-      var laatste = '';
-      regels.forEach(function (r) {
-        if (r.datum !== laatste) { detail.append(maak('h3', { class: 'dagkop', tekst: dagTekst(r.datum) })); laatste = r.datum; }
+  // Wat er onder een speler openklapt: de laatste uitslag per test, dan per trainingsdag de oefeningen.
+  function vulSpeler(detail, naam, regels) {
+    var uitslagen = ov.testen[naam] || [];
+    if (uitslagen.length) {
+      detail.append(maak('h3', { class: 'dagkop', tekst: 'Testen' }));
+      T.lijst.forEach(function (t) {
+        var r = testRegel(t, uitslagen);
+        if (r) detail.append(maak('div', { class: 'logregel' }, maak('span', { class: 'wat', tekst: t.naam }), maak('span', { class: 'hoe', tekst: r.tekst })));
+      });
+    }
+    var perDag = {};
+    regels.forEach(function (r) { (perDag[r.datum] = perDag[r.datum] || []).push(r); });
+    Object.keys(perDag).sort().reverse().forEach(function (datum) {
+      var dag = perDag[datum];
+      detail.append(maak('h3', { class: 'dagkop ov-dagkop' }, dagTekst(datum) + ' · ' + trainingTekst(dag), zwaartePil(zwaarteGem(dag))));
+      dag.forEach(function (r) {
         detail.append(maak('div', { class: 'logregel' },
           maak('span', { class: 'wat', tekst: r.oefening }),
-          maak('span', { class: 'hoe', tekst: hoeveel(r) + ' · zwaarte ' + r.zwaarte })));
+          maak('span', { class: 'hoe', tekst: logTekst(r) })));
       });
-      vak.append(rij, detail);
+    });
+  }
+
+  // De laatste uitslag van één test voor één speler, met de vooruitgang: { waarde: '1,90 s',
+  // extra: '0,04 s sneller', soort: 'beter', let: false, tekst: '8 dec: 1,90 s · 0,04 s sneller' }.
+  function testRegel(t, uitslagen) {
+    var kanten = kantenVan(t);
+    var reeksen = kanten.map(function (k) { return reeksVan(uitslagen, t, k); });
+    var dagen = testDagen(reeksen, kanten);
+    if (!dagen.length) return null;
+    var laatste = dagen[dagen.length - 1];
+    var uit = { waarde: dagUitslag(t, laatste, kanten), datum: laatste.datum, soort: '', let: false, extra: '' };
+    if (t.kanten && laatste.links && laatste.rechts) {
+      var pct = kantVerschil(t, laatste.links.waarde, laatste.rechts.waarde);
+      uit.extra = 'verschil ' + pct + ' %';
+      uit.let = pct >= (T.verschil || 10);
+    } else if (!t.kanten && reeksen[0].length > 1) {
+      var rs = reeksen[0];
+      var v = verschilTekst(t, rs[rs.length - 1].waarde, rs[rs.length - 2].waarde);
+      var rec = recordVan(t, rs.slice(0, -1));
+      uit.extra = v.tekst + (rec && isBeter(t, rs[rs.length - 1].waarde, rec.waarde) ? ', record' : '');
+      uit.soort = v.soort;
+    }
+    uit.tekst = kortDatum(laatste.datum) + ': ' + uit.waarde + (uit.extra ? ' · ' + uit.extra : '');
+    return uit;
+  }
+
+  // Per training: elke dag waarop iemand iets logde of er een moment in de agenda stond.
+  // Per speler hoe het ging (welke dag van het schema, hoeveel oefeningen, de zwaarte),
+  // en wie zich in de agenda had aangemeld.
+  function tekenOvTrainingen(namen, welkTeam) {
+    var vak = $('#ov-uit'), standEl = $('#ov-stand');
+    var van = iso(ov.weken[0]), vandaag = iso(new Date());
+    var magNaam = {};
+    namen.forEach(function (n) { magNaam[n] = true; });
+    var dagen = {};
+    function dagVanDatum(d) { return dagen[d] = dagen[d] || { datum: d, wie: {}, momenten: [], aangemeld: {} }; }
+
+    namen.forEach(function (n) {
+      (ov.regels[n] || []).forEach(function (r) {
+        var d = dagVanDatum(r.datum);
+        (d.wie[n] = d.wie[n] || []).push(r);
+      });
+    });
+    // De agenda: momenten in dezelfde weken, met wie er kwam (spelers, geen begeleiders).
+    var teamFilter = ov.bteam === '1' || ov.bteam === '2' ? ov.bteam : ovTeam;
+    ov.sessies.forEach(function (s) {
+      if (!s.datum || s.datum < van || s.datum > vandaag) return;
+      var d = dagVanDatum(s.datum);
+      d.momenten.push(s);
+      Object.keys(s.reacties || {}).forEach(function (n) {
+        var re = s.reacties[n];
+        if (re.komt && !re.begeleider && (!teamFilter || re.team === teamFilter)) d.aangemeld[n] = true;
+      });
+    });
+
+    var lijst = Object.keys(dagen).sort().reverse().map(function (k) { return dagen[k]; })
+      .filter(function (d) { return Object.keys(d.wie).length || Object.keys(d.aangemeld).length; });
+    $('#ov-noot').textContent = 'Zwaarte is het gemiddelde van de oefeningen, van 1 (heel licht) tot 10 (maximaal).';
+    if (!lijst.length) {
+      standEl.textContent = welkTeam('in de laatste vier weken is er niets gedeeld.');
+      return;
+    }
+    standEl.textContent = welkTeam((lijst.length === 1 ? '1 dag' : lijst.length + ' dagen') + ' in de laatste vier weken.');
+
+    lijst.forEach(function (d, nr) {
+      var tijden = d.momenten.map(function (s) { return s.tijd + (s.plek ? ' ' + s.plek.toLowerCase() : ''); }).sort();
+      vak.append(maak('h3', { class: 'dagkop ov-dag' }, dagTekst(d.datum) + (tijden.length ? ' · ' + tijden.join(', ') : '')));
+      Object.keys(d.wie).sort(function (x, y) { return x.localeCompare(y, 'nl'); }).forEach(function (n, j) {
+        var regels = d.wie[n];
+        var id = 'ovt-' + nr + '-' + j;
+        var detail = maak('div', { class: 'extra', id: id, hidden: true });
+        regels.forEach(function (r) {
+          detail.append(maak('div', { class: 'logregel' }, maak('span', { class: 'wat', tekst: r.oefening }), maak('span', { class: 'hoe', tekst: logTekst(r) })));
+        });
+        var team = teamVanSpeler(n);
+        var knop = maak('button', { type: 'button', class: 'ov-wie', 'aria-expanded': 'false', 'aria-controls': id,
+          onclick: function () {
+            var open = detail.hidden;
+            detail.hidden = !open;
+            knop.setAttribute('aria-expanded', String(open));
+          } },
+          maak('span', { class: 'pn' }, n, team && ov.bteam === 'beide' ? teamLabel(team) : null,
+            maak('span', { class: 'pp', tekst: trainingTekst(regels) })),
+          zwaartePil(zwaarteGem(regels)),
+          maak('span', { class: 'pijl', 'aria-hidden': 'true' }));
+        vak.append(knop, detail);
+      });
+      var ook = Object.keys(d.aangemeld).filter(function (n) { return !d.wie[n]; }).sort(function (x, y) { return x.localeCompare(y, 'nl'); });
+      if (ook.length) vak.append(maak('p', { class: 'ov-ook', tekst: (Object.keys(d.wie).length ? 'Ook aangemeld: ' : 'Aangemeld: ') + ook.join(', ') }));
+    });
+  }
+
+  // De testen: per test elke speler met zijn laatste uitslag en de vooruitgang.
+  function tekenOvTesten(namen, welkTeam) {
+    var vak = $('#ov-uit'), standEl = $('#ov-stand');
+    var metTest = namen.filter(function (n) { return (ov.testen[n] || []).length; });
+    $('#ov-noot').textContent = 'Bij de eenbenige sprong: oranje is meer dan ' + (T.verschil || 10) + ' % verschil tussen links en rechts.';
+    if (!metTest.length) {
+      standEl.textContent = welkTeam('nog niemand deelt testuitslagen.');
+      return;
+    }
+    standEl.textContent = welkTeam((metTest.length === 1 ? '1 speler deelt' : metTest.length + ' spelers delen') + ' testuitslagen.');
+    T.lijst.forEach(function (t) {
+      var rijen = metTest.map(function (n) { return { naam: n, r: testRegel(t, ov.testen[n]) }; }).filter(function (x) { return x.r; });
+      if (!rijen.length) return;
+      vak.append(maak('h3', { class: 'dagkop', tekst: t.naam + ' · ' + rijen.length + (rijen.length === 1 ? ' speler' : ' spelers') }));
+      rijen.forEach(function (x) {
+        var team = teamVanSpeler(x.naam);
+        var r = x.r;
+        vak.append(maak('div', { class: 'ov-test' },
+          maak('span', { class: 'pn' }, x.naam, team && ov.bteam === 'beide' ? teamLabel(team) : null),
+          maak('span', { class: 'ov-uitslag' }, maak('b', { tekst: r.waarde }),
+            maak('small', null, kortDatum(r.datum), r.extra ? ' · ' : null,
+              r.extra ? maak('span', { class: r.let ? 'tst-let' : r.soort ? 'tst-' + r.soort : null, tekst: r.extra }) : null))));
+      });
     });
   }
 
@@ -1873,28 +2747,140 @@
     return maak('span', { class: 'teamlabel t' + team, tekst: 'team ' + team });
   }
 
-  // Het formulier
+  // ---------- Het krachtschema ----------
+  //
+  // De oefeningen staan per dag (A, B) in inhoud.js. Uit de dosering ('3 x 8 per been')
+  // komen de getallen die vooraf zijn ingevuld en het 'per been' dat mee het logboek in gaat.
 
-  var keuze = { oefening: null, sets: 3, aantal: 10, zwaarte: 5 };
-  var uitvoer = {};
+  var KR = B.kracht;
+  var alleOefeningen = [];
+  KR.dagen.forEach(function (d) {
+    d.oefeningen.forEach(function (o) {
+      var dos = String(o.dosering || '');
+      var m = dos.match(/(\d+)(?:\s*[–-]\s*\d+)?\s*[x×]\s*(\d+)/i);
+      var per = dos.match(/\bper\s+(.+)$/i);
+      o.dag = d.id;
+      o.eenheid = o.eenheid || 'herhalingen';
+      o.sets = m ? Number(m[1]) : 3;
+      o.aantal = m ? Number(m[2]) : 10;
+      o.per = per ? per[1].trim() : '';
+      alleOefeningen.push(o);
+    });
+  });
 
   function oefening(id) {
-    return B.oefeningen.filter(function (o) { return o.id === id; })[0];
+    return alleOefeningen.filter(function (o) { return o.id === id; })[0];
   }
+  function dagVan(id) {
+    return KR.dagen.filter(function (d) { return d.id === id; })[0] || KR.dagen[0];
+  }
+  function doseringTekst(o) { return String(o.dosering || '').replace(/\s*x\s*/i, ' × '); }
+  function hoofdletter(s) { return s.charAt(0).toUpperCase() + s.slice(1); }
+  function opVolgorde(a, b) { return a.datum < b.datum ? -1 : a.datum > b.datum ? 1 : (a.id < b.id ? -1 : 1); }
+  function kg(x) { return komma(Math.round(x * 100) / 100) + ' kg'; }
+  function kortDatum(s) { var d = vanIso(s); return d.getDate() + ' ' + MAANDEN[d.getMonth()]; }
+
+  // Een logregel in woorden: '3 × 8 herh. per been · 20 kg · zwaarte 7'.
+  function logTekst(r) {
+    return hoeveel(r) + (r.gewicht > 0 ? ' · ' + kg(r.gewicht) : '') + ' · zwaarte ' + r.zwaarte;
+  }
+
+  // Welke dag staat open als de speler het logboek opent: de dag waarmee hij vandaag al
+  // bezig is, anders de dag na de laatst gelogde (A, dan B, dan weer A).
+  function beginDag() {
+    var lijst = leesLog().filter(function (r) { return r.dag; }).sort(opVolgorde);
+    var vandaag = iso(new Date());
+    var laatste = lijst[lijst.length - 1];
+    if (!laatste) return KR.dagen[0].id;
+    if (laatste.datum === vandaag) return laatste.dag;
+    var i = KR.dagen.indexOf(dagVan(laatste.dag));
+    return KR.dagen[(i + 1) % KR.dagen.length].id;
+  }
+
+  var keuze = { oefening: null, sets: 3, aantal: 10, gewicht: null, zwaarte: 5 };
+  var uitvoer = {};
+  var krachtDag = null;   // de dag die getoond wordt
+  var openId = null;      // de oefening die openstaat (daaronder staat het formulier)
 
   function laatsteVan(id) {
     var gevonden = null;
     leesLog().forEach(function (r) {
-      if (r.oefening === id && (!gevonden || r.datum > gevonden.datum || (r.datum === gevonden.datum && r.id > gevonden.id))) gevonden = r;
+      if (r.oefening === id && (!gevonden || opVolgorde(r, gevonden) > 0)) gevonden = r;
     });
     return gevonden;
   }
 
-  function toonVorige() {
-    var v = keuze.oefening && laatsteVan(keuze.oefening);
-    var p = $('#vorige');
-    p.hidden = !v;
-    if (v) p.textContent = 'Vorige keer (' + dagTekst(v.datum) + '): ' + hoeveel(v) + ' · zwaarte ' + v.zwaarte;
+  function datumKeus() {
+    var v = $('#datum').value, vandaag = iso(new Date());
+    return /^\d{4}-\d{2}-\d{2}$/.test(v) && v <= vandaag ? v : vandaag;
+  }
+
+  function gelogdOp(datum) {
+    var set = {};
+    leesLog().forEach(function (r) { if (r.datum === datum) set[r.oefening] = true; });
+    return set;
+  }
+
+  // De lijst van de gekozen dag. De oefening die open is krijgt het formulier eronder.
+  function tekenSchema() {
+    var d = dagVan(krachtDag);
+    krachtDag = d.id;
+    doc.querySelectorAll('#k-dagen button').forEach(function (k) {
+      k.setAttribute('aria-pressed', String(k.dataset.dag === d.id));
+    });
+    $('#k-thema').textContent = d.thema || '';
+    var noot = [d.noot, KR.noot].filter(Boolean).join(' ');
+    $('#k-noot').textContent = noot;
+    $('#k-noot').hidden = !noot;
+
+    var form = $('#logform');
+    $('#k-seizoen').after(form);   // eerst terug, zodat het leegmaken van de lijst het formulier niet meeneemt
+    var lijst = $('#k-lijst');
+    lijst.textContent = '';
+    var gedaan = gelogdOp(datumKeus());
+    var isOpen = false;
+    d.oefeningen.forEach(function (o) {
+      var open = o.id === openId;
+      var klaar = !!gedaan[o.id];
+      var knop = maak('button', {
+        type: 'button', class: 'oef-kop', 'aria-expanded': String(open), 'aria-controls': open ? 'logform' : null,
+        onclick: function () { openOefening(open ? null : o.id); }
+      },
+        maak('span', { class: 'oef-nr', tekst: o.nr }),
+        maak('span', { class: 'oef-naam', tekst: o.naam }),
+        maak('span', { class: 'oef-dos', tekst: doseringTekst(o) }),
+        maak('span', { class: 'oef-vink', role: 'img', 'aria-label': klaar ? 'gelogd' : 'nog niet gelogd' }));
+      var li = maak('li', { class: 'oef' + (open ? ' open' : '') + (klaar ? ' oef-klaar' : ''), 'data-id': o.id }, knop);
+      if (open) { li.append(form); isOpen = true; }
+      lijst.append(li);
+    });
+    form.hidden = !isOpen;
+  }
+
+  function openOefening(id, scrollNaar) {
+    openId = id;
+    tekenSchema();
+    if (!id) return;
+    kies(id);
+    if (scrollNaar) {
+      var li = $('#k-lijst li.open');
+      if (li) li.scrollIntoView({ behavior: rustig ? 'auto' : 'smooth', block: 'start' });
+    }
+  }
+
+  // Wat het schema zegt bij de open oefening.
+  function tekenVoorschrift(o) {
+    var dl = $('#k-voorschrift');
+    dl.textContent = '';
+    [['Intensiteit', o.intensiteit], ['Tempo', o.tempo], ['Rust', o.rust], ['Doel', o.doel]].forEach(function (p) {
+      if (p[1]) dl.append(maak('div', null, maak('dt', { tekst: p[0] }), maak('dd', { tekst: p[1] })));
+    });
+    $('#k-uitleg').textContent = o.uitleg || '';
+    $('#k-uitleg').hidden = !o.uitleg;
+    var vak = $('#k-video');
+    vak.textContent = '';
+    var v = videoKnop(o.video, o.naam);
+    if (v) vak.append(v);
   }
 
   function kies(id) {
@@ -1904,9 +2890,231 @@
     keuze.aantal = v ? v.aantal : o.aantal;
     uitvoer.sets.textContent = keuze.sets;
     uitvoer.aantal.textContent = keuze.aantal;
-    uitvoer.aantalNaam.textContent = o.eenheid.charAt(0).toUpperCase() + o.eenheid.slice(1);
-    toonVorige();
+    uitvoer.aantalNaam.textContent = hoofdletter(o.eenheid) + (o.per ? ' per ' + o.per : '');
+    uitvoer.gewicht.hidden = !o.gewicht;
+    uitvoer.gewichtNaam.textContent = 'Gewicht in kg' + (o.gewicht ? ', ' + o.gewicht : '');
+    zetGewicht(v && v.gewicht > 0 ? v.gewicht : null);
+    tekenVoorschrift(o);
+    tekenVerloop(o);
   }
+
+  // ---------- Uitlegvideo ----------
+  //
+  // Een YouTube- of Vimeo-link speelt in de app (YouTube zonder cookies); een eigen
+  // filmpje (.mp4, .webm, .mov) ook. Een andere link opent in een nieuw tabblad.
+  // De speler wordt pas geladen als iemand op de knop drukt.
+
+  function videoBron(adres) {
+    var s = String(adres || '').trim();
+    if (!s) return null;
+    var yt = s.match(/(?:youtube(?:-nocookie)?\.com\/(?:watch\?(?:.*&)?v=|shorts\/|embed\/|live\/)|youtu\.be\/)([\w-]{11})/);
+    if (yt) return { soort: 'iframe', src: 'https://www.youtube-nocookie.com/embed/' + yt[1] + '?rel=0&playsinline=1', staand: /\/shorts\//.test(s) };
+    var vm = s.match(/vimeo\.com\/(?:video\/)?(\d+)/);
+    if (vm) return { soort: 'iframe', src: 'https://player.vimeo.com/video/' + vm[1] + '?dnt=1' };
+    if (/\.(mp4|webm|m4v|mov)([?#]|$)/i.test(s)) return { soort: 'video', src: s };
+    return { soort: 'link', src: s };
+  }
+
+  function videoKnop(adres, titel) {
+    var bron = videoBron(adres);
+    if (!bron) return null;
+    var inhoud = [maak('span', { class: 'speel', 'aria-hidden': 'true' }), 'Uitlegvideo'];
+    if (bron.soort === 'link') {
+      return maak.apply(null, ['a', { class: 'videoknop', href: bron.src, target: '_blank', rel: 'noopener' }].concat(inhoud));
+    }
+    var vak = maak('div', { class: 'videovak' + (bron.staand ? ' staand' : ''), hidden: true });
+    var knop = maak.apply(null, ['button', {
+      type: 'button', class: 'videoknop', 'aria-expanded': 'false',
+      onclick: function () {
+        var open = vak.hidden;
+        if (open) {
+          vak.append(bron.soort === 'video'
+            ? maak('video', { src: bron.src, controls: true, playsinline: true, preload: 'metadata' })
+            : maak('iframe', { src: bron.src, title: 'Uitlegvideo: ' + titel, allow: 'encrypted-media; picture-in-picture; fullscreen', allowfullscreen: true }));
+        } else {
+          vak.textContent = '';   // weghalen stopt ook het geluid
+        }
+        vak.hidden = !open;
+        knop.setAttribute('aria-expanded', String(open));
+      }
+    }].concat(inhoud));
+    var deel = doc.createDocumentFragment();
+    deel.append(knop, vak);
+    return deel;
+  }
+
+  // ---------- Verloop van één oefening ----------
+  //
+  // Een lijn van de laatste twaalf keer: het gewicht, of (zonder gewicht) het totaal van
+  // alle sets samen. Tikken of schuiven over de grafiek toont die keer in de regel eronder.
+
+  var SVG = 'http://www.w3.org/2000/svg';
+  function svg(tag, eig) {
+    var e = doc.createElementNS(SVG, tag);
+    Object.keys(eig || {}).forEach(function (k) { e.setAttribute(k, eig[k]); });
+    return e;
+  }
+
+  // Ronde streepjes op de as: 2 tot 4 lijnen met een stap van 1, 2, 2,5 of 5 (keer 10, 100 ...).
+  function netteSchaal(min, max) {
+    if (max - min < 1e-9) { min = Math.max(0, min - 1); max = max + 1; }
+    var ruw = (max - min) / 3;
+    var macht = Math.pow(10, Math.floor(Math.log(ruw) / Math.LN10));
+    var stap = [1, 2, 2.5, 5, 10].map(function (f) { return f * macht; }).filter(function (s) { return s >= ruw; })[0];
+    return { van: Math.floor(min / stap + 1e-9) * stap, tot: Math.ceil(max / stap - 1e-9) * stap, stap: stap };
+  }
+
+  // Met gewicht als de oefening een gewicht heeft (of niet in het schema staat) en er een is ingevuld.
+  function metGewicht(regels, o) {
+    return (!o || !!o.gewicht) && regels.some(function (r) { return r.gewicht > 0; });
+  }
+
+  // De grafiek van één oefening, met in 'uit' de keer die gekozen is (eerst de laatste).
+  // regels: op volgorde van datum; o: de oefening uit het schema (ontbreekt bij een oude oefening).
+  // Geeft niets terug bij minder dan twee punten; 'uit' is dan wel ingevuld.
+  function grafiek(regels, o, uit, laatstWoord, breedte) {
+    var laatste = regels[regels.length - 1];
+    function regelUit(r) { return (r === laatste ? laatstWoord + ' (' + dagTekst(r.datum) + '): ' : dagTekst(r.datum) + ': ') + logTekst(r); }
+    uit.textContent = regelUit(laatste);
+
+    var metKg = metGewicht(regels, o);
+    var punten = (metKg ? regels.filter(function (r) { return r.gewicht > 0; }) : regels).slice(-12);
+    if (punten.length < 2) return null;
+
+    var soort = (o && o.eenheid) || laatste.eenheid || 'herhalingen';
+    function waardeVan(r) { return metKg ? r.gewicht : r.sets * r.aantal; }
+    var waarden = punten.map(waardeVan);
+    var eenheid = metKg ? 'kg' : eenheidKort(soort);
+    var titel = metKg ? 'Gewicht per keer' : hoofdletter(soort) + ' per keer, alle sets samen';
+
+    var W = Math.max(240, Math.round(breedte || 300)), H = 140;
+    var L = 34, R = 58, T = 12, O = 24;
+    var s = netteSchaal(Math.min.apply(null, waarden), Math.max.apply(null, waarden));
+    var n = punten.length;
+    function x(i) { return L + i * (W - L - R) / (n - 1); }
+    function y(v) { return T + (s.tot - v) / (s.tot - s.van) * (H - T - O); }
+
+    var eerste = punten[0];
+    var tekening = svg('svg', {
+      width: W, height: H, viewBox: '0 0 ' + W + ' ' + H, class: 'verloop-svg', role: 'img', tabindex: '0',
+      'aria-label': titel + ': ' + komma(waarden[0]) + ' ' + eenheid + ' op ' + dagTekst(eerste.datum) + ', nu ' +
+        komma(waarden[n - 1]) + ' ' + eenheid + ' op ' + dagTekst(punten[n - 1].datum) + ', ' + n + ' keer. Pijltjestoetsen tonen een andere keer.'
+    });
+
+    for (var v = s.van; v <= s.tot + 1e-9; v += s.stap) {
+      tekening.append(svg('line', { x1: L, x2: W - R + 14, y1: y(v), y2: y(v), class: 'raster' }));
+      var label = svg('text', { x: L - 8, y: y(v) + 4, 'text-anchor': 'end', class: 'as' });
+      label.textContent = komma(Math.round(v * 100) / 100);
+      tekening.append(label);
+    }
+    [[0, 'start'], [n - 1, 'end']].forEach(function (p) {
+      var t = svg('text', { x: x(p[0]), y: H - 6, 'text-anchor': p[1], class: 'as' });
+      t.textContent = kortDatum(punten[p[0]].datum);
+      tekening.append(t);
+    });
+
+    var richel = svg('line', { y1: T - 4, y2: H - O, class: 'richel', visibility: 'hidden' });
+    tekening.append(richel);
+    tekening.append(svg('polyline', { points: waarden.map(function (w, i) { return x(i) + ',' + y(w); }).join(' '), class: 'lijn' }));
+    var stippen = waarden.map(function (w, i) {
+      var c = svg('circle', { cx: x(i), cy: y(w), r: 4, class: 'stip' });
+      tekening.append(c);
+      return c;
+    });
+    var eind = svg('text', { x: x(n - 1) + 10, y: y(waarden[n - 1]) + 4, class: 'eind' });
+    eind.textContent = komma(waarden[n - 1]) + ' ' + eenheid;
+    tekening.append(eind);
+
+    var gekozen = n - 1;
+    function toon(i) {
+      gekozen = i;
+      stippen.forEach(function (c, j) { c.setAttribute('r', j === i ? 6 : 4); });
+      richel.setAttribute('x1', x(i));
+      richel.setAttribute('x2', x(i));
+      richel.setAttribute('visibility', i === n - 1 ? 'hidden' : 'visible');
+      uit.textContent = regelUit(punten[i]);
+    }
+    function dichtstbij(ev) {
+      var vlak = tekening.getBoundingClientRect();
+      var px = (ev.clientX - vlak.left) * W / vlak.width;
+      var i = Math.round((px - L) / ((W - L - R) / (n - 1)));
+      return Math.max(0, Math.min(n - 1, i));
+    }
+    tekening.addEventListener('pointerdown', function (ev) { toon(dichtstbij(ev)); });
+    tekening.addEventListener('pointermove', function (ev) {
+      if (ev.pointerType === 'mouse' || ev.buttons) toon(dichtstbij(ev));
+    });
+    tekening.addEventListener('pointerleave', function (ev) { if (ev.pointerType === 'mouse') toon(n - 1); });
+    tekening.addEventListener('keydown', function (ev) {
+      if (ev.key === 'ArrowLeft' && gekozen > 0) { ev.preventDefault(); toon(gekozen - 1); }
+      if (ev.key === 'ArrowRight' && gekozen < n - 1) { ev.preventDefault(); toon(gekozen + 1); }
+    });
+
+    var deel = doc.createDocumentFragment();
+    deel.append(maak('p', { class: 'verloop-titel', tekst: titel }), tekening);
+    return deel;
+  }
+
+  // De grafiek onder de open oefening van de krachttraining.
+  function tekenVerloop(o) {
+    var vak = $('#k-verloop'), uit = $('#vorige');
+    vak.textContent = '';
+    var regels = leesLog().filter(function (r) { return r.oefening === o.id; }).sort(opVolgorde);
+    uit.hidden = !regels.length;
+    if (!regels.length) return;
+    var deel = grafiek(regels, o, uit, 'Vorige keer', vak.clientWidth);
+    if (deel) vak.append(deel);
+  }
+
+  // Het verloop in het klein, voor de lijst per oefening: de laatste keer is een stip.
+  function sparklijn(waarden) {
+    var W = 64, H = 26, n = waarden.length;
+    var min = Math.min.apply(null, waarden), max = Math.max.apply(null, waarden);
+    function x(i) { return n === 1 ? W - 4 : 4 + i * (W - 8) / (n - 1); }
+    function y(v) { return max === min ? H / 2 : 4 + (max - v) / (max - min) * (H - 8); }
+    var e = svg('svg', { width: W, height: H, viewBox: '0 0 ' + W + ' ' + H, class: 'spark', 'aria-hidden': 'true' });
+    if (n > 1) e.append(svg('polyline', { points: waarden.map(function (v, i) { return x(i) + ',' + y(v); }).join(' '), class: 'lijn' }));
+    e.append(svg('circle', { cx: x(n - 1), cy: y(waarden[n - 1]), r: 3, class: 'stip' }));
+    return e;
+  }
+
+  // ---------- Warming-up en seizoen (om open te klappen) ----------
+
+  function tekenWarming() {
+    var w = KR.warmingup;
+    if (!w) return;
+    var lijst = maak('ul', { class: 'warming' });
+    w.oefeningen.forEach(function (o) {
+      lijst.append(maak('li', null,
+        maak('span', { class: 'w-blok', tekst: o.blok }),
+        maak('span', { class: 'w-naam', tekst: o.naam }),
+        maak('span', { class: 'w-dos', tekst: o.dosering }),
+        o.doel ? maak('span', { class: 'w-doel', tekst: o.doel }) : null,
+        videoKnop(o.video, o.naam)));
+    });
+    $('#k-warming').append(uitklap(w.titel, 'k-warming-uit', maak('div', null,
+      w.tekst ? maak('p', { class: 'tip', tekst: w.tekst }) : null, lijst)));
+  }
+
+  function tekenSeizoen() {
+    var z = KR.seizoen;
+    if (!z) return;
+    var fasen = maak('ol', { class: 'fasen' });
+    z.fasen.forEach(function (f) {
+      fasen.append(maak('li', null,
+        maak('span', { class: 'f-kop' }, maak('b', { tekst: f.naam }), maak('span', { class: 'f-week', tekst: f.perWeek + ' per week' })),
+        maak('span', { class: 'f-wanneer', tekst: f.wanneer + ' · ' + f.duur }),
+        maak('span', { class: 'f-focus', tekst: f.focus })));
+    });
+    var week = maak('dl', { class: 'voorbeeldweek' });
+    z.week.forEach(function (d) { week.append(maak('div', null, maak('dt', { tekst: d[0] }), maak('dd', { tekst: d[1] }))); });
+    $('#k-seizoen').append(uitklap(z.titel, 'k-seizoen-uit', maak('div', null,
+      maak('p', { class: 'tip', tekst: z.tekst }), fasen,
+      maak('p', { class: 'regel48', tekst: z.regel }),
+      maak('h3', { class: 'dagkop', tekst: z.weekTitel }), week)));
+  }
+
+  // ---------- Het formulier ----------
 
   function teller(naam, veld, label) {
     function stap(richting) {
@@ -1927,20 +3135,57 @@
         maak('button', { type: 'button', 'aria-label': label + ' omhoog', tekst: '+', onclick: function () { stap(1); } })));
   }
 
+  // Het gewicht: typen kan ook ('62,5'). Leeg is zonder gewicht.
+  function leesGewicht(s) {
+    var n = parseFloat(String(s).replace(',', '.'));
+    return n > 0 && n <= 500 ? Math.round(n * 100) / 100 : null;
+  }
+  function zetGewicht(x) {
+    keuze.gewicht = x;
+    uitvoer.gewichtVeld.value = x ? komma(x) : '';
+  }
+
+  function gewichtTeller() {
+    function stap(richting) {
+      var s = oefening(keuze.oefening).gewichtStap || 2.5;
+      var nu = keuze.gewicht || 0;
+      // Naar de volgende ronde stap: van 61 met 2,5 naar 62,5 of 60.
+      var nieuw = richting > 0 ? (Math.floor(nu / s + 1e-9) + 1) * s : (Math.ceil(nu / s - 1e-9) - 1) * s;
+      zetGewicht(nieuw > 0 ? Math.min(500, Math.round(nieuw * 100) / 100) : null);
+    }
+    var veld = maak('input', { type: 'text', inputmode: 'decimal', id: 'log-kg', autocomplete: 'off', placeholder: '–' });
+    veld.addEventListener('input', function () { keuze.gewicht = leesGewicht(veld.value); });
+    veld.addEventListener('change', function () { zetGewicht(keuze.gewicht); });
+    var kop = maak('label', { class: 'naam', for: 'log-kg' });
+    uitvoer.gewichtVeld = veld;
+    uitvoer.gewichtNaam = kop;
+    uitvoer.gewicht = maak('div', { class: 'teller teller-kg', role: 'group', 'aria-label': 'Gewicht' },
+      kop,
+      maak('div', { class: 'rij' },
+        maak('button', { type: 'button', 'aria-label': 'Gewicht omlaag', tekst: '−', onclick: function () { stap(-1); } }),
+        maak('span', { class: 'kgveld' }, veld, maak('span', { 'aria-hidden': 'true', tekst: 'kg' })),
+        maak('button', { type: 'button', 'aria-label': 'Gewicht omhoog', tekst: '+', onclick: function () { stap(1); } })));
+    return uitvoer.gewicht;
+  }
+
   function zwaarteTekst() {
     var w = B.zwaarte || [];
     $('#zwaarte-uit').textContent = keuze.zwaarte + (w[keuze.zwaarte - 1] ? ' · ' + w[keuze.zwaarte - 1] : '');
   }
 
   function bouwLogboek() {
-    $('#tellers').append(teller('Sets', 'sets', 'Sets'), teller('Herhalingen', 'aantal', 'Aantal per set'));
+    $('#tellers').append(gewichtTeller(), teller('Sets', 'sets', 'Sets'), teller('Herhalingen', 'aantal', 'Aantal per set'));
 
-    B.oefeningen.forEach(function (o, i) {
-      var invoer = maak('input', { type: 'radio', name: 'oefening', value: o.id, checked: i === 0 });
-      invoer.addEventListener('change', function () { kies(o.id); });
-      $('#oefeningen').append(maak('label', { class: 'optie' }, invoer, maak('span', { tekst: o.naam })));
+    KR.dagen.forEach(function (d) {
+      $('#k-dagen').append(maak('button', { type: 'button', 'data-dag': d.id, tekst: d.naam, onclick: function () {
+        krachtDag = d.id;
+        openId = null;
+        tekenSchema();
+      } }));
     });
-    kies(B.oefeningen[0].id);
+    tekenWarming();
+    tekenSeizoen();
+    krachtDag = beginDag();
 
     var schuif = $('#zwaarte');
     schuif.addEventListener('input', function () { keuze.zwaarte = Number(schuif.value); zwaarteTekst(); });
@@ -1948,25 +3193,33 @@
 
     var datum = $('#datum');
     datum.value = datum.max = iso(new Date());
+    datum.addEventListener('change', tekenSchema);
 
     $('#logform').addEventListener('submit', function (ev) {
       ev.preventDefault();
-      var vandaag = iso(new Date());
-      var dag = /^\d{4}-\d{2}-\d{2}$/.test(datum.value) && datum.value <= vandaag ? datum.value : vandaag;
+      var dag = datumKeus();
       var o = oefening(keuze.oefening);
       var lijst = leesLog();
-      // Naam en eenheid gaan mee in de regel, zodat het logboek blijft kloppen als de oefeningenlijst later verandert.
-      lijst.push({ id: Date.now().toString(36) + Math.random().toString(36).slice(2, 6), datum: dag, oefening: o.id, naam: o.naam, eenheid: o.eenheid,
-        sets: keuze.sets, aantal: keuze.aantal, zwaarte: keuze.zwaarte });
+      // Naam, eenheid en dag gaan mee in de regel, zodat het logboek blijft kloppen als het schema later verandert.
+      lijst.push({ id: Date.now().toString(36) + Math.random().toString(36).slice(2, 6), datum: dag, oefening: o.id, dag: o.dag,
+        naam: o.naam, eenheid: o.eenheid, per: o.per, sets: keuze.sets, aantal: keuze.aantal,
+        gewicht: o.gewicht && keuze.gewicht ? keuze.gewicht : null, zwaarte: keuze.zwaarte });
       bewaar(LSLEUTEL, lijst);
-      tekenLogboek();
+      voorbeeldAan = false;
       meld(o.naam + ' gelogd');
+      // Door naar de volgende oefening van de dag die op deze datum nog niet gelogd is.
+      var rest = dagVan(o.dag).oefeningen, gedaan = gelogdOp(dag);
+      var volgende = rest.slice(rest.indexOf(o) + 1).filter(function (x) { return !gedaan[x.id]; })[0] || null;
+      openId = volgende ? volgende.id : null;
+      tekenLogboek();
+      if (volgende) openOefening(volgende.id, true);
     });
 
     $('#download').addEventListener('click', function () {
-      var regels = ['datum;oefening;sets;aantal;eenheid;zwaarte'];
-      leesLog().slice().sort(function (a, b) { return a.datum < b.datum ? -1 : 1; }).forEach(function (r) {
-        regels.push([r.datum, '"' + String(r.naam).replace(/"/g, '""') + '"', r.sets, r.aantal, r.eenheid, r.zwaarte].join(';'));
+      var regels = ['datum;dag;oefening;sets;aantal;eenheid;gewicht_kg;zwaarte'];
+      leesLog().slice().sort(opVolgorde).forEach(function (r) {
+        regels.push([r.datum, r.dag || '', '"' + String(r.naam).replace(/"/g, '""') + '"', r.sets, r.aantal,
+          r.eenheid + (r.per ? ' per ' + r.per : ''), r.gewicht > 0 ? komma(r.gewicht) : '', r.zwaarte].join(';'));
       });
       var url = URL.createObjectURL(new Blob(['﻿' + regels.join('\r\n')], { type: 'text/csv;charset=utf-8' }));
       var a = maak('a', { href: url, download: 'logboek-' + iso(new Date()) + '.csv' });
@@ -1975,6 +3228,9 @@
       a.remove();
       setTimeout(function () { URL.revokeObjectURL(url); }, 1000);
     });
+
+    $('#v-toon-voorbeeld').addEventListener('click', function () { toonVoorbeeld(true); });
+    $('#v-sluit-voorbeeld').addEventListener('click', function () { toonVoorbeeld(false); });
 
     $('#wis').addEventListener('click', function () {
       if (window.confirm('Je hele logboek wissen? Dit kan niet ongedaan worden gemaakt.')) {
@@ -2002,7 +3258,9 @@
   bouwAgenda();
   bouwLogboek();
   bouwDelen();
-  toon(location.hash === '#bewegen' ? 'bewegen' : 'voeding', false);
+  bouwTesten();
+  bouwOverzicht();
+  toon(location.hash.slice(1), false);
   window.addEventListener('load', bouwPad);
 
   // Offline gebruik: alleen als de gids op een website staat (niet als los bestand).

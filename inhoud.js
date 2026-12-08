@@ -447,7 +447,7 @@ window.INHOUD = {
     // Hoe je die maakt staat in koppeling/LEESMIJ.md.
     // Leeg = proefversie: de agenda staat alleen op het eigen toestel en het logboek kan niet gedeeld worden.
     koppeling: {
-      adres: 'https://script.google.com/macros/s/AKfycbzYQ8dDjE9hpPmTZkAooZ4L3h4r7wDW1cA4rItXP21wfegg_KO7HX_TFKMV7H0bM2I/exec',
+      adres: 'https://script.google.com/macros/s/AKfycbwELThHJOE_hl2RQx-qyPqFfHlIqZ29sa97hxblB2PiISuBwhM9nUUEp___2cn0G0rIyQ/exec',
     },
 
     agenda: {
@@ -463,27 +463,185 @@ window.INHOUD = {
       ],
     },
 
-    // De range: op hoeveel dagen per week doe je oefeningen? (voorbeeldwaarden)
+    // De range: op hoeveel dagen per week doe je oefeningen? Volgens het krachtschema
+    // (kracht.seizoen hieronder): in de competitie 2x per week, 1x bij 2 wedstrijden.
+    // In de voorbereiding (opbouw: 3x) zet je max op 3.
     weekdoel: {
-      min: 2,
-      max: 4,
+      min: 1,
+      max: 2,
       binnen: 'Je zit in de range van deze week.',
       boven: 'Je zit boven de range. Plan ook een rustdag in.',
     },
 
-    // De oefeningen waaruit een speler kiest (voorbeelden).
-    // eenheid: wat je telt per set. sets en aantal: wat er vooraf is ingevuld.
-    // stap: hoeveel de plus- en minknop erbij of eraf doen.
-    oefeningen: [
-      { id: 'squat', naam: 'Squat', eenheid: 'herhalingen', sets: 3, aantal: 10, stap: 1 },
-      { id: 'lunge', naam: 'Lunge', eenheid: 'herhalingen', sets: 3, aantal: 8, stap: 1 },
-      { id: 'kuit', naam: 'Kuitheffen', eenheid: 'herhalingen', sets: 3, aantal: 12, stap: 1 },
-      { id: 'plank', naam: 'Plank', eenheid: 'seconden', sets: 3, aantal: 30, stap: 5 },
-      { id: 'sprong', naam: 'Sprong en landing', eenheid: 'herhalingen', sets: 3, aantal: 6, stap: 1 },
-      { id: 'sprint', naam: 'Korte sprint', eenheid: 'herhalingen', sets: 1, aantal: 6, stap: 1 },
-    ],
+    // Het krachtschema voor de sportschool (uit 'Krachttraining korfbal tabellen.docx',
+    // december 2026; tijdelijk, het kan nog veranderen). Het logboek laat per dag de
+    // oefeningen zien; een speler klapt er een open, ziet wat hij moet doen en logt het.
+    //
+    // Per oefening:
+    //   id          vaste korte naam; verander die niet meer als er al mee gelogd is
+    //               (het logboek en de grafiek zoeken de oefening op met deze id)
+    //   nr, naam    zoals in het schema; houd de naam korter dan 40 tekens
+    //   uitleg      langere omschrijving (mag weg)
+    //   dosering    sets x herhalingen zoals in het schema. Het eerste getal en het
+    //               getal na de x worden vooraf ingevuld; 'per been' of 'per kant'
+    //               komt mee in het logboek.
+    //   eenheid     wat je telt per set: herhalingen (als je niets invult), seconden of meter
+    //   stap        hoeveel de plus- en minknop bij het aantal doen (standaard 1)
+    //   gewicht     staat hier tekst, dan kan de speler een gewicht invullen; de tekst
+    //               zegt welk gewicht (bijvoorbeeld 'per dumbbell'). Weglaten = geen gewicht.
+    //   gewichtStap hoeveel kilo de plus- en minknop doen (standaard 2,5)
+    //   video       een uitlegvideo: een YouTube- of Vimeo-link, of een eigen filmpje
+    //               dat in de map video/ staat ('video/trapbar.mp4'). Leeg = geen knop.
+    kracht: {
+      dagen: [
+        {
+          id: 'A',
+          naam: 'Dag A',
+          thema: 'Onderlichaam, sprong, landing en anti-rotatie',
+          noot: 'Competitie: oefening 1 t/m 5 met 2–3 sets (ongeveer 45 minuten).',
+          oefeningen: [
+            { id: 'a-dropbox', nr: '1', naam: 'Drop landing naar box jump', uitleg: 'Drop landing van 30 cm, direct door naar box jump.',
+              dosering: '4 x 3', intensiteit: 'Maximaal, lichaamsgewicht', tempo: 'Kort grondcontact', rust: '90 s',
+              doel: 'Reactieve sprongkracht voor rebound en tweede bal', video: '' },
+            { id: 'a-trapbar', nr: '2', naam: 'Trap bar deadlift',
+              dosering: '4 x 4–6', intensiteit: '80–85% 1RM, RIR 2', tempo: '2-0-X', rust: '3 min',
+              doel: 'Basiskracht voor sprinten, springen en positie houden', gewicht: 'totaal op de stang', video: '' },
+            { id: 'a-rdl', nr: '3a', naam: 'Eenbenige RDL', uitleg: 'Met dumbbell of kettlebell. Progressie: eenbenige RDL met medicine ball, waarbij een teamgenoot de bal toegooit en je hem vangt en teruggooit vanuit de RDL-houding.',
+              dosering: '3 x 8 per been', intensiteit: 'RIR 2–3', tempo: '3-0-1', rust: '',
+              doel: 'Hamstrings, explosiviteit en stabiliteit', gewicht: 'per dumbbell of kettlebell', gewichtStap: 2, video: '' },
+            { id: 'a-pallof', nr: '3b', naam: 'Pallof press', uitleg: 'Met een kabel of band.',
+              dosering: '3 x 10 per kant', intensiteit: '2 s vasthouden', tempo: 'Gecontroleerd', rust: '90 s',
+              doel: 'Romp blijft recht als je opzij geduwd wordt', gewicht: 'op de kabel (leeg bij een band)', video: '' },
+            { id: 'a-nordic', nr: '4', naam: 'Nordic hamstring curl', uitleg: 'Eventueel met een teamgenoot.',
+              dosering: '3 x 4–6', intensiteit: 'Zo langzaam mogelijk zakken', tempo: '4–5 s omlaag', rust: '2 min',
+              doel: 'Minder kans op hamstringblessures', video: '' },
+            { id: 'a-copenhagen', nr: '5a', naam: 'Copenhagen adductor plank',
+              dosering: '3 x 20–30 s per kant', eenheid: 'seconden', stap: 5, intensiteit: 'Eerst knie als steunpunt, later de voet', tempo: 'Statisch', rust: '',
+              doel: 'Lies sterker voor zijwaarts bewegen en draaien', video: '' },
+            { id: 'a-bridge', nr: '5b', naam: 'Eenbenige glute bridge',
+              dosering: '3 x 10–12 per been', intensiteit: 'Dumbbell of stang op de heup als het te makkelijk wordt', tempo: '2 s vasthouden boven', rust: '60 s',
+              doel: 'Bilspieren voor afzet en heupcontrole bij landen', gewicht: 'op de heup (leeg zonder gewicht)', video: '' },
+            { id: 'a-carry', nr: '6', naam: 'Suitcase carry', uitleg: 'Met één zware dumbbell.',
+              dosering: '3 x 20 m per kant', eenheid: 'meter', stap: 5, intensiteit: 'Zwaar, rechtop blijven', tempo: 'Rustig lopen', rust: '60 s',
+              doel: 'Niet opzij knikken bij contact, en rompbalans', gewicht: 'de dumbbell', gewichtStap: 2, video: '' },
+          ],
+        },
+        {
+          id: 'B',
+          naam: 'Dag B',
+          thema: 'Werpen, rotatie en duelkracht',
+          noot: '',
+          oefeningen: [
+            { id: 'b-boxjump', nr: '1', naam: 'Box jump', uitleg: 'Vanuit stand.',
+              dosering: '4 x 3', intensiteit: 'Maximaal, box op 70–90% van je max', tempo: 'Explosief, stil landen', rust: '90 s',
+              doel: 'Verticale sprong voor schot en rebound', video: '' },
+            { id: 'b-mbsquat', nr: '2', naam: 'Medicine ball squat to overhead', uitleg: 'Gooien en vangen, alleen of met een teamgenoot.',
+              dosering: '4 x 4', intensiteit: 'Bal 3–5 kg, maximaal', tempo: 'Diep zakken, explosief strekken', rust: '60–90 s',
+              doel: 'Dezelfde beweging als het afstandsschot', gewicht: 'de bal', gewichtStap: 1, video: '' },
+            { id: 'b-mbrotatie', nr: '3', naam: 'Medicine ball rotatieworp', uitleg: 'Naast de romp, tegen de muur of naar een teamgenoot.',
+              dosering: '3 x 6 per kant', intensiteit: 'Bal 3–4 kg, maximaal', tempo: 'Heup eerst, armen volgen', rust: '60 s',
+              doel: 'Rotatiekracht voor passen en schieten onder druk', gewicht: 'de bal', gewichtStap: 1, video: '' },
+            { id: 'b-bulgarian', nr: '4', naam: 'Bulgarian split squat',
+              dosering: '3 x 6–8 per been', intensiteit: 'RIR 2, dumbbells', tempo: '2-0-1', rust: '2 min',
+              doel: 'Stevig staan en afzetten op één been', gewicht: 'per dumbbell', gewichtStap: 2, video: '' },
+            { id: 'b-landmine', nr: '5', naam: 'Landmine rotational press', uitleg: 'In spreidstand.',
+              dosering: '3 x 6 per kant', intensiteit: 'RIR 2', tempo: 'Explosief omhoog', rust: '90 s',
+              doel: 'Kracht van heup via romp naar arm, afschermen', gewicht: 'op de stang', video: '' },
+            { id: 'b-optrekken', nr: '6', naam: 'Optrekken', uitleg: 'Chin-up of pull-up.',
+              dosering: '3–4 x 5–8', intensiteit: 'Met elastiek of machine, eventueel met extra gewicht', tempo: '2-0-1', rust: '2 min',
+              doel: 'Rug en grip voor de bal veroveren bij rebound', gewicht: 'extra (leeg zonder gewicht)', video: '' },
+            { id: 'b-woodchop', nr: '7', naam: 'Kabel woodchop en lift', uitleg: 'Van hoog naar laag en van laag naar hoog.',
+              dosering: '3 x 8 per kant per richting', intensiteit: 'RIR 2–3', tempo: 'Snel draaien, rustig terug', rust: '60 s',
+              doel: 'Rotatiekracht in beide richtingen', gewicht: 'op de kabel', video: '' },
+          ],
+        },
+      ],
+
+      // Onder de lijst van elke dag.
+      noot: 'Oefeningen met a en b doe je om en om; de rust komt na de b-oefening. RIR = herhalingen in reserve. Tempo 2-0-X: 2 seconden omlaag, geen pauze, zo snel mogelijk omhoog.',
+
+      // Boven de lijst, om open te klappen. Ook hier kan bij elke oefening een video.
+      warmingup: {
+        titel: 'Warming-up, 12 tot 15 minuten',
+        tekst: 'Elke gymtraining begint hiermee: warming-up en blessurepreventie.',
+        oefeningen: [
+          { blok: 'Opwarmen', naam: 'Fiets, roeier of skippings', dosering: '3 min, rustig opbouwen', doel: 'Lichaamstemperatuur omhoog', video: '' },
+          { blok: 'Mobiliseren', naam: 'World’s greatest stretch', dosering: '3x per kant', doel: 'Heup, borstwervels, enkel', video: '' },
+          { blok: 'Mobiliseren', naam: 'Enkel-dorsaalflexie tegen de muur', dosering: '10x per kant', doel: 'Meer enkelbeweeglijkheid, betere landingen', video: '' },
+          { blok: 'Activeren', naam: 'Banded lateral walk (band boven de knieën)', dosering: '2 x 10 stappen per kant', doel: 'Heupspieren tegen knie naar binnen', video: '' },
+          { blok: 'Activeren', naam: 'Dead bug (rug plat op de grond)', dosering: '2 x 8 per kant', doel: 'Rompcontrole voor sprongen en duels', video: '' },
+          { blok: 'Balans', naam: 'Op één been staan, bal overgooien of ogen dicht', dosering: '2 x 30 s per been', doel: 'Enkelstabiliteit, minder verstuikingen en proprioceptie', video: '' },
+          { blok: 'Landen', naam: 'Drop landing van een kastje van 30 cm', dosering: '2 x 5', doel: 'Knie boven de voet, zacht en stil landen', video: '' },
+          { blok: 'Landen', naam: 'Pogo jumps (snel, stijve enkels)', dosering: '2 x 10', doel: 'Reactieve kracht van kuit en achillespees', video: '' },
+          { blok: 'Activeren', naam: 'Een paar snelle sprongen', dosering: '3–10 herhalingen', doel: 'Hartslag verhogen voor de training', video: '' },
+        ],
+      },
+
+      // Onder de lijst, om open te klappen.
+      seizoen: {
+        titel: 'Seizoensplanning en voorbeeldweek',
+        tekst: 'Het jaar loopt van opbouw naar maximale kracht en daarna naar power. In de competitie gaat het om onderhoud.',
+        fasen: [
+          { naam: '1. Opbouw', wanneer: 'Start voorbereiding (zomer)', duur: '3–4 weken', perWeek: '3x', focus: 'Techniek, spiermassa, pezen sterker maken, preventie' },
+          { naam: '2. Maximale kracht', wanneer: 'Midden voorbereiding', duur: '3–4 weken', perWeek: '2x', focus: 'Zware basisoefeningen, eenbenige kracht' },
+          { naam: '3. Power', wanneer: 'Laatste weken voor de competitie', duur: '2–3 weken', perWeek: '2x', focus: 'Sprongen, worpen, snelle lifts, minder volume' },
+          { naam: '4. Competitie', wanneer: 'Veld- en zaalseizoen', duur: 'Doorlopend', perWeek: '2x (1x bij 2 wedstrijden)', focus: 'Kracht en power vasthouden, fris aan de wedstrijd' },
+          { naam: '5. Overgang', wanneer: 'Winterstop of na het seizoen', duur: '1–3 weken', perWeek: '1–2x', focus: 'Actief herstel, zwakke punten, licht volume' },
+        ],
+        regel: 'Zware oefeningen en veel sprongen minimaal 48 uur voor een wedstrijd. De dag ervoor alleen een korte activatie.',
+        weekTitel: 'Voorbeeldweek in de competitie (wedstrijd op zaterdag)',
+        week: [
+          ['Zondag', 'Rust of herstel (fietsen, mobiliteit)'],
+          ['Maandag', 'Gym dag A (zwaar)'],
+          ['Dinsdag', 'Teamtraining'],
+          ['Woensdag', 'Gym dag B'],
+          ['Donderdag', 'Teamtraining'],
+          ['Vrijdag', 'Korte activatie of rust'],
+          ['Zaterdag', 'Wedstrijd'],
+        ],
+      },
+    },
 
     // Wat er bij de schuif 'Hoe zwaar voelde het?' staat, van 1 tot 10.
     zwaarte: ['heel licht', 'heel licht', 'licht', 'licht', 'redelijk zwaar', 'redelijk zwaar', 'zwaar', 'zwaar', 'heel zwaar', 'maximaal'],
+
+    // Testen: om de zoveel weken dezelfde tests. Een speler vult zijn uitslagen in en ziet
+    // zijn record en of hij vooruit is gegaan. Een test erbij = een regel in 'lijst'.
+    //   id        vaste naam (kleine letters, cijfers en streepjes); verander die niet
+    //             meer als er al mee getest is: zo staat de test ook in het Sheet
+    //   naam      zoals de spelers hem kennen
+    //   eenheid   wat er achter de uitslag staat: 's', 'cm', 'kg' ...
+    //   decimalen hoeveel cijfers achter de komma
+    //   beter     'lager' (een tijd) of 'hoger' (een afstand, een gewicht)
+    //   woorden   hoe vooruit en achteruit heten
+    //   kanten    true: links en rechts apart, met het verschil tussen beide
+    //   van, tot  welke uitslagen kunnen; daarbuiten is het vast een tikfout
+    //   uitleg    hoe jullie de test afnemen (mag leeg)
+    testen: {
+      // Om de hoeveel weken (van, tot). Zonder datum hieronder rekent de app vanaf de laatste test.
+      weken: [6, 8],
+      // De volgende testdag als jjjj-mm-dd, als die vaststaat. Leeg = uitrekenen.
+      volgende: '',
+      // Bij een test met twee kanten: vanaf hoeveel procent verschil tussen links en rechts het opvalt.
+      verschil: 10,
+      lijst: [
+        { id: 'sprint-10m', naam: '10 meter sprint', eenheid: 's', decimalen: 2, beter: 'lager',
+          woorden: ['sneller', 'langzamer'], van: 1, tot: 4, uitleg: '' },
+        { id: 'sprong-eenbenig', naam: 'Eenbenige sprong', eenheid: 'cm', decimalen: 0, beter: 'hoger',
+          woorden: ['verder', 'minder ver'], kanten: true, van: 20, tot: 400, uitleg: '' },
+        { id: 't-test', naam: 'T-test', eenheid: 's', decimalen: 2, beter: 'lager',
+          woorden: ['sneller', 'langzamer'], van: 6, tot: 20, uitleg: '' },
+      ],
+    },
+  },
+
+  // Het scherm 'Wedstrijd': de analyse van de livestream. De cijfers staan niet hier maar in
+  // wedstrijden.js; dat bestand maakt scripts\teamgids_export.py in de map korfbal-analyse
+  // (welke wedstrijden erin gaan: data\teamgids.csv daar). Zonder wedstrijden is er geen knop.
+  wedstrijd: {
+    titel: 'Terugkijken op de wedstrijd',
+    intro: 'Wat het AI-model uit de livestream haalt: wie er beter was, waar er geschoten werd en of jullie het volhielden.',
+    // Voor de tweede regel bij een punt onder 'Wat valt op'.
+    aanleiding: 'Mogelijke aanleiding: ',
   },
 };
