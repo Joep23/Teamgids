@@ -16,6 +16,41 @@
 
   <main>
 
+    <!-- Welkom: naam, teamcode en of je begeleider bent. Komt bij het openen, tot het is ingevuld. -->
+    <section id="welkom" class="welkom" aria-labelledby="wk-titel" hidden>
+      <div class="held">
+        <svg class="wk-logo" viewBox="0 0 130 150" aria-hidden="true">
+          <circle cx="65" cy="30" r="22" fill="#fff" stroke="#13251e" stroke-width="2"/>
+          <path d="M47 21c11 7 25 7 36 0" fill="none" stroke="#f7c41f" stroke-width="5" stroke-linecap="round"/>
+          <ellipse cx="65" cy="78" rx="42" ry="11" fill="#0a2a20" stroke="#c9920a" stroke-width="4"/>
+          <path d="M23 78A42 11 0 0 0 107 78L103 138A38 10 0 0 1 27 138Z" fill="#f7c41f"/>
+          <path d="M40 90l1 54M53 92l.5 55M65 93v55M77 92l-.5 55M90 90l-1 54" fill="none" stroke="#c9920a" stroke-width="2" opacity=".55"/>
+          <path d="M23 78A42 11 0 0 0 107 78" fill="none" stroke="#fbe08a" stroke-width="4"/>
+        </svg>
+        <p class="kicker">Teamgids korfbal</p>
+        <h1 id="wk-titel" tabindex="-1"></h1>
+        <p class="intro" id="wk-intro"></p>
+      </div>
+
+      <form class="paneel wie-form" id="wie-form" novalidate>
+        <label class="veld" for="wie-naam">Je voornaam</label>
+        <input type="text" id="wie-naam" autocomplete="given-name" maxlength="30" enterkeyhint="next">
+        <div id="wie-code-vak" hidden>
+          <label class="veld" for="wie-code">Teamcode</label>
+          <input type="text" id="wie-code" autocomplete="off" autocapitalize="off" spellcheck="false" maxlength="40" aria-describedby="wie-code-hulp">
+          <p class="hulp" id="wie-code-hulp"></p>
+        </div>
+        <label class="vink"><input type="checkbox" id="wie-begeleider"> Ik ben begeleider</label>
+        <div id="wie-bcode-vak" hidden>
+          <label class="veld" for="wie-bcode">Begeleiderscode</label>
+          <input type="text" id="wie-bcode" autocomplete="off" autocapitalize="off" spellcheck="false" maxlength="40">
+        </div>
+        <p class="wie-fout" id="wie-fout" role="alert" hidden></p>
+        <button type="submit" class="knop vol" id="wie-knop">Aan de slag</button>
+      </form>
+      <p class="welkom-onder"><button type="button" class="link" id="wie-later">Later invullen</button></p>
+    </section>
+
     <!-- Voeding: het schema per dagtype -->
     <section id="voeding" class="scherm" aria-labelledby="v-titel">
       <div class="held">
@@ -99,7 +134,7 @@
       </div>
     </section>
 
-    <!-- Bewegen: agenda en logboek -->
+    <!-- Bewegen: agenda, training, voortgang en testen (en het overzicht voor begeleiders) -->
     <section id="bewegen" class="scherm" aria-labelledby="b-titel" hidden>
       <div class="held">
         <p class="kicker">Bewegen</p>
@@ -109,29 +144,17 @@
 
       <div class="takken" id="b-wissel" role="group" aria-label="Onderdeel van bewegen">
         <button type="button" data-deel="agenda">Agenda</button>
-        <button type="button" data-deel="logboek">Logboek</button>
+        <button type="button" data-deel="training">Training</button>
+        <button type="button" data-deel="voortgang">Voortgang</button>
         <button type="button" data-deel="testen">Testen</button>
-        <button type="button" data-deel="overzicht" hidden>Overzicht</button>
+        <button type="button" data-deel="overzicht" hidden>Team</button>
       </div>
 
       <div id="deel-agenda">
-        <section class="paneel" aria-labelledby="k-wie">
-          <h2 id="k-wie">Wie ben je?</h2>
-          <p class="wie-nu" id="wie-nu" hidden></p>
-          <form id="wie-form">
-            <label class="veld" for="wie-naam">Je voornaam</label>
-            <input type="text" id="wie-naam" autocomplete="given-name" maxlength="30" required>
-            <div id="wie-code-vak" hidden>
-              <label class="veld" for="wie-code">Teamcode</label>
-              <input type="text" id="wie-code" autocomplete="off" autocapitalize="off" spellcheck="false" maxlength="40">
-            </div>
-            <label class="vink"><input type="checkbox" id="wie-begeleider"> Ik ben begeleider</label>
-            <div id="wie-bcode-vak" hidden>
-              <label class="veld" for="wie-bcode">Begeleiderscode</label>
-              <input type="text" id="wie-bcode" autocomplete="off" autocapitalize="off" spellcheck="false" maxlength="40">
-            </div>
-            <button type="submit" class="knop vol" id="wie-knop">Opslaan</button>
-          </form>
+        <section class="paneel" id="agenda-slot" aria-labelledby="k-slot" hidden>
+          <h2 id="k-slot">Eerst je naam</h2>
+          <p class="leeg">Vul je naam en de teamcode in, dan zie je wie wanneer naar de sportschool gaat.</p>
+          <button type="button" class="knop vol" id="agenda-slot-knop">Invullen</button>
         </section>
 
         <section class="paneel" id="paneel-periode" aria-labelledby="k-periode">
@@ -166,24 +189,8 @@
         </section>
       </div>
 
-      <div id="deel-logboek" hidden>
-        <section class="paneel" aria-labelledby="k-week">
-          <h2 id="k-week">Deze week</h2>
-          <div class="weekkop">
-            <span class="groot" id="w-aantal">0</span>
-            <span class="weekeenheid" id="w-eenheid">dagen bewogen</span>
-          </div>
-          <div class="meter" id="meter" role="img">
-            <span class="zone" id="zone"></span>
-            <span class="wijzer" id="wijzer"></span>
-          </div>
-          <div class="schaal" aria-hidden="true">
-            <span>0</span><span>1</span><span>2</span><span>3</span><span>4</span><span>5</span><span>6</span><span>7</span>
-          </div>
-          <p class="stand" id="w-stand"></p>
-          <ol class="weekdagen" id="weekdagen"></ol>
-        </section>
-
+      <!-- Training: het krachtschema; loggen gebeurt bij de oefening zelf -->
+      <div id="deel-training" hidden>
         <section class="paneel" aria-labelledby="k-log">
           <h2 id="k-log">Krachttraining</h2>
           <div class="dagkeus" id="k-dagen" role="group" aria-label="Welke training"></div>
@@ -208,9 +215,29 @@
             <button type="submit" class="knop vol">Opslaan in logboek</button>
           </form>
         </section>
+      </div>
+
+      <!-- Voortgang: deze week en alles wat je gelogd hebt -->
+      <div id="deel-voortgang" hidden>
+        <section class="paneel" aria-labelledby="k-week">
+          <h2 id="k-week">Deze week</h2>
+          <div class="weekkop">
+            <span class="groot" id="w-aantal">0</span>
+            <span class="weekeenheid" id="w-eenheid">dagen bewogen</span>
+          </div>
+          <div class="meter" id="meter" role="img">
+            <span class="zone" id="zone"></span>
+            <span class="wijzer" id="wijzer"></span>
+          </div>
+          <div class="schaal" aria-hidden="true">
+            <span>0</span><span>1</span><span>2</span><span>3</span><span>4</span><span>5</span><span>6</span><span>7</span>
+          </div>
+          <p class="stand" id="w-stand"></p>
+          <ol class="weekdagen" id="weekdagen"></ol>
+        </section>
 
         <section class="paneel" aria-labelledby="k-hist">
-          <h2 id="k-hist">Voortgang</h2>
+          <h2 id="k-hist">Alle trainingen</h2>
           <p class="v-sinds" id="v-sinds"></p>
           <div class="voorbeeldbalk" id="v-voorbeeld" hidden>
             <span>Voorbeeld met verzonnen getallen</span>

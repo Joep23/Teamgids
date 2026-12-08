@@ -7,6 +7,16 @@
 
 window.INHOUD = {
 
+  // Het eerste scherm: naam, teamcode en of je begeleider bent. Het komt bij het openen
+  // van de app tot het is ingevuld; daarna via het rondje met je voorletter rechtsboven.
+  welkom: {
+    titel: 'Welkom bij de Teamgids',
+    intro: 'Vul dit één keer in. De app onthoudt het.',
+    wijzigTitel: 'Jouw gegevens',
+    wijzigIntro: 'Pas aan wat niet klopt. Wat je gelogd en getest hebt, blijft staan.',
+    codeHulp: 'De teamcode krijg je van je trainer.',
+  },
+
   voeding: {
     titel: 'Jouw speelweek, pass voor pass',
     intro: 'Kies je dag en scrol mee met de bal. Bij elk moment staat wat je eet of drinkt, waarom, en met welke producten je dat haalt.',

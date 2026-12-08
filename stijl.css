@@ -115,6 +115,42 @@ h1 {
 
 .intro { position: relative; margin: 0; color: var(--krijt-2); max-width: 34ch; font-size: 1.02rem; }
 
+/* Rechtsboven in elke kop: je voorletter. Tik erop om je naam of codes te wijzigen. */
+.ik-knop {
+  position: absolute;
+  z-index: 2;
+  top: calc(14px + env(safe-area-inset-top));
+  right: 14px;
+  width: 44px;
+  height: 44px;
+  display: grid;
+  place-items: center;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: var(--krijt);
+  color: var(--inkt);
+  font-size: 1.1rem;
+  font-weight: 850;
+  line-height: 1;
+  box-shadow: 0 4px 12px rgba(0, 0, 0, .25);
+  cursor: pointer;
+}
+.ik-knop.onbekend { background: rgba(244, 240, 230, .1); color: var(--krijt); box-shadow: inset 0 0 0 1.5px var(--krijt-3); }
+
+/* Welkom: het eerste scherm (naam, teamcode, begeleider) */
+
+.welkom .held { padding-top: calc(36px + env(safe-area-inset-top)); padding-bottom: 24px; }
+.wk-logo { position: relative; display: block; width: 58px; height: auto; margin: 0 0 18px; filter: drop-shadow(0 6px 10px rgba(0, 0, 0, .3)); }
+#wk-titel:focus { outline: none; }
+.wie-form { padding: 22px 18px 20px; }
+.hulp { margin: -8px 0 16px; font-size: .84rem; color: var(--inkt-2); }
+.wie-fout { margin: 0 0 14px; padding: 10px 12px; border-radius: 12px; background: #ffe3d3; color: #5c2208; font-size: .9rem; font-weight: 650; line-height: 1.4; }
+.welkom-onder { margin: 4px 20px 28px; text-align: center; }
+.welkom-onder .link { min-height: 44px; padding: 0 10px; color: var(--krijt-2); font-size: .92rem; }
+body.welkom-aan { padding-bottom: env(safe-area-inset-bottom); }
+body.welkom-aan .tabs { display: none; }
+
 /* Gewicht instellen */
 
 .instel {
@@ -158,10 +194,14 @@ h1 {
 /* De dagkeuze blijft bovenaan staan terwijl je scrolt. */
 .takken.plak { position: sticky; top: calc(10px + env(safe-area-inset-top)); z-index: 12; box-shadow: 0 8px 18px rgba(0, 0, 0, .28); }
 #b-wissel, #v-wissel { margin-bottom: 18px; }
+/* Bewegen heeft vier of vijf onderdelen: elk knopje zo breed als zijn woord, de rest verdeeld. */
+#b-wissel { grid-auto-columns: auto; }
+#b-wissel button { padding-inline: 6px; }
+#b-wissel.vijf button { font-size: .84rem; padding-inline: 3px; }
 #v-wissel { margin-top: 14px; }
 #deel-schema .instel { margin-top: 0; }
 
-.takkop { margin: 16px 20px 28px; scroll-margin-top: calc(82px + env(safe-area-inset-top)); }
+.takkop { margin: 20px 20px 44px; scroll-margin-top: calc(82px + env(safe-area-inset-top)); }
 .uitleg { margin: 0 0 12px; color: var(--krijt-2); font-size: .95rem; }
 .tijdrij { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; margin: 0 0 14px; font-weight: 700; }
 .tijdrij input {
@@ -175,9 +215,12 @@ h1 {
   color: var(--krijt);
   color-scheme: dark;
 }
-.dagdoel { display: flex; flex-wrap: wrap; gap: 8px; margin: 0; padding: 0; list-style: none; }
-.dagdoel li { border: 1.5px solid var(--krijt-3); border-radius: 12px; padding: 7px 12px; font-size: .82rem; color: var(--krijt-2); }
-.dagdoel b { display: block; color: var(--krijt); font-size: .98rem; font-variant-numeric: tabular-nums; }
+/* Wat er over de hele dag nodig is: één vak, de stoffen naast elkaar. */
+.dagtotaal { padding: 12px 14px 13px; border: 1.5px solid var(--krijt-3); border-radius: 14px; }
+.dagtotaal-kop { margin: 0 0 6px; font-size: .74rem; font-weight: 800; letter-spacing: .08em; text-transform: uppercase; color: var(--krijt-2); }
+.dagdoel { display: grid; grid-template-columns: repeat(auto-fit, minmax(120px, 1fr)); gap: 4px 12px; margin: 0; padding: 0; list-style: none; }
+.dagdoel li { font-size: .86rem; color: var(--krijt-2); line-height: 1.35; }
+.dagdoel b { display: block; color: var(--krijt); font-size: 1.05rem; font-variant-numeric: tabular-nums; }
 
 /* De route */
 
@@ -212,7 +255,8 @@ h1 {
 .bal svg { position: relative; display: block; width: 100%; height: 100%; will-change: transform; }
 .route.raak .bal { opacity: 0; }
 
-.station { position: relative; padding-bottom: 36px; scroll-margin-top: calc(82px + env(safe-area-inset-top)); }
+/* Ruim tussen de momenten: zo lees je er één tegelijk. */
+.station { position: relative; padding-bottom: 60px; scroll-margin-top: calc(82px + env(safe-area-inset-top)); }
 
 .knoop {
   position: absolute;
@@ -244,7 +288,7 @@ h1 {
   background: var(--kaart);
   color: var(--inkt);
   border-radius: var(--straal);
-  padding: 16px;
+  padding: 18px 18px 16px;
   box-shadow: 0 10px 28px rgba(0, 0, 0, .28);
   transition: opacity .4s, transform .4s, box-shadow .3s;
 }
@@ -287,6 +331,26 @@ h1 {
 }
 .pijl { width: 9px; height: 9px; border-right: 2.5px solid currentColor; border-bottom: 2.5px solid currentColor; transform: rotate(45deg); transition: transform .25s; margin: 0 6px 4px; }
 .meer[aria-expanded="true"] .pijl { transform: rotate(-135deg); margin-bottom: -4px; }
+
+/* De vragen onder een kaart van het schema: knopjes naast elkaar, één tegelijk open. */
+.klaprij { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 16px; }
+.klapknop {
+  display: inline-flex;
+  align-items: center;
+  min-height: 40px;
+  padding: 6px 12px 6px 14px;
+  border: 1.5px solid var(--lijn);
+  border-radius: 999px;
+  background: #fff;
+  color: var(--inkt);
+  font-weight: 700;
+  font-size: .9rem;
+  cursor: pointer;
+}
+.klapknop .pijl { width: 7px; height: 7px; border-right-width: 2px; border-bottom-width: 2px; margin: 0 2px 3px 9px; }
+.klapknop[aria-expanded="true"] { background: var(--inkt); border-color: var(--inkt); color: var(--kaart); }
+.klapknop[aria-expanded="true"] .pijl { transform: rotate(-135deg); margin-bottom: -3px; }
+.klaprij ~ .extra { padding-top: 16px; }
 
 .extra { padding-top: 12px; }
 .pakken { display: flex; flex-wrap: wrap; gap: 8px; list-style: none; padding: 0; margin: 0; }
@@ -484,8 +548,6 @@ input[type="search"] { -webkit-appearance: none; appearance: none; margin-bottom
 
 /* Agenda */
 
-.wie-nu { margin: 0; }
-.wie-nu:not([hidden]) + #wie-form { margin-top: 14px; }
 .proefnoot { margin: 0 0 14px; padding: 10px 12px; border: 1.5px dashed var(--let); border-radius: 12px; font-size: .86rem; color: var(--let); }
 
 .sessie { padding: 16px 0; border-top: 1px solid var(--lijn); }

@@ -352,6 +352,32 @@
     return deel;
   }
 
+  // Onder een kaart van het schema: de vragen als knopjes naast elkaar, met er één tegelijk open.
+  // Zo blijft een kaart kort tot je iets wilt weten.
+  function klapRij(vragen) {
+    var rij = maak('div', { class: 'klaprij' });
+    var vakken = [], knoppen = [];
+    vragen.forEach(function (v, i) {
+      var vak = maak('div', { class: 'extra', id: v.id, hidden: true }, v.inhoud);
+      var knop = maak('button', {
+        type: 'button', class: 'klapknop', 'aria-expanded': 'false', 'aria-controls': v.id,
+        onclick: function () {
+          var open = vak.hidden;
+          vakken.forEach(function (x, j) { x.hidden = true; knoppen[j].setAttribute('aria-expanded', 'false'); });
+          vak.hidden = !open;
+          knop.setAttribute('aria-expanded', String(open));
+        }
+      }, maak('span', { tekst: v.label }), maak('span', { class: 'pijl', 'aria-hidden': 'true' }));
+      vakken[i] = vak;
+      knoppen[i] = knop;
+      rij.append(knop);
+    });
+    var deel = doc.createDocumentFragment();
+    deel.append(rij);
+    vakken.forEach(function (x) { deel.append(x); });
+    return deel;
+  }
+
   // Wat één portie telt voor het doel: milliliter bij vocht, anders gram koolhydraten of eiwit.
   function waarde(item, stof) {
     if (stof === 'vocht') return item.ml || 0;
@@ -524,16 +550,18 @@
       maak('div', { class: 'regel' }, maak('span', { class: 'label als', tekst: 'als' }), maak('p', { tekst: stap.als })),
       maak('div', { class: 'regel' }, maak('span', { class: 'label dan', tekst: 'dan' }), danEl));
 
-    if (stap.waarom) kaart.append(uitklap('Waarom?', basis + '-w', maak('p', { class: 'tip', tekst: stap.waarom })));
+    var vragen = [];
+    if (stap.waarom) vragen.push({ label: 'Waarom?', id: basis + '-w', inhoud: maak('p', { class: 'tip', tekst: stap.waarom }) });
     if (stap.doel && stap.producten) {
       var b = bouwer(stap);
       verversers.push(b.ververs);
-      kaart.append(uitklap('Welke producten dekken dit?', basis + '-p', b.el));
+      vragen.push({ label: 'Producten', id: basis + '-p', inhoud: b.el });
     } else if (stap.pakken) {
       var lijst = maak('ul', { class: 'pakken' });
       stap.pakken.forEach(function (p) { lijst.append(maak('li', { tekst: p })); });
-      kaart.append(uitklap('Wat kun je pakken?', basis + '-p', lijst));
+      vragen.push({ label: 'Voorbeelden', id: basis + '-p', inhoud: lijst });
     }
+    if (vragen.length) kaart.append(klapRij(vragen));
 
     var el = maak('article', { class: 'station ' + (i % 2 ? 'rechts' : 'links'), id: basis },
       knoop, maak('h2', { class: 'moment', tekst: stap.wanneer }), klokEl, kaart);
@@ -556,7 +584,8 @@
     if (!dagdoelEl) return;
     dagdoelEl.textContent = '';
     (tak.dagdoel || []).forEach(function (d) {
-      dagdoelEl.append(maak('li', {}, maak('b', { tekst: doelTekst(d) }), 'over de hele dag'));
+      var b = bereik(d), s = STOF[d.stof];
+      dagdoelEl.append(maak('li', {}, maak('b', { tekst: (b.min === b.max ? b.min : b.min + ' tot ' + b.max) + ' ' + s.eenheid }), s.naam || null));
     });
   }
 
@@ -589,7 +618,9 @@
       if (hint) kop.append(hint);
     }
     dagdoelEl = maak('ul', { class: 'dagdoel' });
-    kop.append(dagdoelEl);
+    if ((tak.dagdoel || []).length) {
+      kop.append(maak('div', { class: 'dagtotaal' }, maak('p', { class: 'dagtotaal-kop', tekst: 'Over de hele dag' }), dagdoelEl));
+    }
     tekenDagdoel();
   }
 
@@ -1048,12 +1079,13 @@
   window.addEventListener('resize', bouwPad);
   if ('ResizeObserver' in window) new ResizeObserver(bouwPad).observe(route);
 
-  // ---------- Bewegen: agenda of logboek ----------
+  // ---------- Bewegen: agenda, training, voortgang, testen (en het overzicht) ----------
 
   var B = INHOUD.bewegen;
   var DSLEUTEL = 'teamgids.deel.v1';
-  var DELEN = ['agenda', 'logboek', 'testen', 'overzicht'];
+  var DELEN = ['agenda', 'training', 'voortgang', 'testen', 'overzicht'];
   var deel = lees(DSLEUTEL, 'agenda');
+  if (deel === 'logboek') deel = 'training';   // het vroegere logboek is nu training en voortgang
   if (DELEN.indexOf(deel) < 0) deel = 'agenda';
   var deelKnoppen = doc.querySelectorAll('#b-wissel button');
 
@@ -1132,8 +1164,9 @@
       if (k.dataset.deel === 'overzicht') k.hidden = !magOverzicht();
       k.setAttribute('aria-pressed', String(k.dataset.deel === naam));
     });
+    $('#b-wissel').classList.toggle('vijf', magOverzicht());
     if (naam === 'agenda') tekenAgenda();
-    else if (naam === 'logboek') tekenLogboek();
+    else if (naam === 'training' || naam === 'voortgang') tekenLogboek();
     else if (naam === 'testen') { tekenTesten(); werkGedeeldeTestenBij(); }
     else tekenOverzicht();
   }
@@ -1216,8 +1249,7 @@
   function codeKloptNiet() {
     ik.code = '';
     bewaar(WSLEUTEL, ik);
-    tekenAgenda();
-    meld('De teamcode klopt niet meer. Vul hem opnieuw in.');
+    openWelkom(true, 'De teamcode klopt niet meer. Vul hem opnieuw in.');
   }
 
   function sessiesOp(datum) {
@@ -1345,42 +1377,121 @@
       onclick: heeft ? wisVoorbeeld : vulVoorbeeld }));
   }
 
+  // ---------- Welkom: wie ben je? ----------
+  //
+  // Bij het openen vraagt de app eerst je naam, de teamcode en of je begeleider bent, tot dat
+  // bekend is. Daarna opent hij gewoon waar je was. 'Later invullen' slaat het over tot de app
+  // de volgende keer opent. Wijzigen kan via het rondje met je voorletter rechtsboven.
+
+  var W = INHOUD.welkom || {};
+  var welkomWijzig = false;
+
+  function moetWelkom() { return !(ik && ik.naam) || opSlot(); }
+
   // Zet in het formulier wat al bekend is.
   function vulWieForm() {
-    if (ik) {
-      $('#wie-naam').value = ik.naam || '';
-      $('#wie-begeleider').checked = !!ik.begeleider;
-      $('#wie-code').value = ik.code || '';
-      $('#wie-bcode').value = ik.bcode || '';
-    }
+    $('#wie-naam').value = ik ? ik.naam || '' : '';
+    $('#wie-begeleider').checked = !!(ik && ik.begeleider);
+    $('#wie-code').value = ik ? ik.code || '' : '';
+    $('#wie-bcode').value = ik ? ik.bcode || '' : '';
     $('#wie-code-vak').hidden = !ADRES;
     $('#wie-bcode-vak').hidden = !(ADRES && $('#wie-begeleider').checked);
   }
 
-  function tekenWie() {
-    var bekend = !!(ik && ik.naam) && !opSlot();
-    $('#wie-form').hidden = bekend;
-    $('#k-wie').textContent = bekend ? 'Jij' : 'Wie ben je?';
-    if (!bekend) vulWieForm();
-    var nu = $('#wie-nu');
-    nu.hidden = !bekend;
-    nu.textContent = '';
-    if (bekend) {
-      nu.append('Je doet mee als ', maak('b', { tekst: ik.naam }),
-        ik.begeleider ? ' (begeleider' + (ik.bteam === '1' || ik.bteam === '2' ? ' van team ' + ik.bteam : '') + '). '
-          : ik.team ? ' (team ' + ik.team + '). ' : '. ',
-        maak('button', { type: 'button', class: 'link', tekst: 'Wijzig', onclick: function () {
-          $('#wie-form').hidden = false;
-          vulWieForm();
-          $('#wie-naam').focus();
-        } }));
-    }
+  function zetWieFout(tekst) {
+    $('#wie-fout').textContent = tekst || '';
+    $('#wie-fout').hidden = !tekst;
+  }
+
+  function openWelkom(wijzig, melding) {
+    welkomWijzig = !!wijzig;
+    $('#wk-titel').textContent = wijzig ? W.wijzigTitel || 'Jouw gegevens' : W.titel || 'Welkom';
+    $('#wk-intro').textContent = (wijzig ? W.wijzigIntro : W.intro) || '';
+    $('#wie-knop').textContent = wijzig ? 'Opslaan' : 'Aan de slag';
+    $('#wie-later').textContent = wijzig ? 'Terug' : 'Later invullen';
+    vulWieForm();
+    zetWieFout(melding);
+    Object.keys(schermen).forEach(function (n) { schermen[n].hidden = true; });
+    $('#welkom').hidden = false;
+    doc.body.classList.add('welkom-aan');
+    window.scrollTo(0, 0);
+    $('#wk-titel').focus({ preventScroll: true });
+  }
+
+  function sluitWelkom() {
+    $('#welkom').hidden = true;
+    doc.body.classList.remove('welkom-aan');
+    tekenIkKnoppen();
+    toon(location.hash.slice(1));
+  }
+
+  // Rechtsboven in de kop van elk scherm: je voorletter, of een poppetje als je naam nog niet bekend is.
+  function tekenIkKnoppen() {
+    var naam = ik && ik.naam;
+    doc.querySelectorAll('.scherm > .held').forEach(function (held) {
+      var knop = held.querySelector('.ik-knop');
+      if (!knop) {
+        knop = maak('button', { type: 'button', class: 'ik-knop', onclick: function () { openWelkom(!!(ik && ik.naam)); } });
+        held.append(knop);
+      }
+      knop.textContent = '';
+      knop.classList.toggle('onbekend', !naam);
+      if (naam) knop.append(naam.charAt(0).toUpperCase());
+      else knop.innerHTML = '<svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="8" r="4"/><path d="M4 21c1.5-4 4.5-6 8-6s6.5 2 8 6"/></svg>';
+      knop.setAttribute('aria-label', naam ? 'Jij: ' + naam + (ik.begeleider ? ' (begeleider)' : '') + '. Gegevens wijzigen' : 'Naam en teamcode invullen');
+    });
+  }
+
+  function bouwWelkom() {
+    $('#wie-code-hulp').textContent = W.codeHulp || '';
+    $('#wie-code-hulp').hidden = !W.codeHulp;
+    $('#wie-begeleider').addEventListener('change', function () {
+      $('#wie-bcode-vak').hidden = !(ADRES && $('#wie-begeleider').checked);
+    });
+    $('#wie-later').addEventListener('click', sluitWelkom);
+    $('#agenda-slot-knop').addEventListener('click', function () { openWelkom(!!(ik && ik.naam)); });
+
+    $('#wie-form').addEventListener('submit', function (ev) {
+      ev.preventDefault();
+      var eerste = !welkomWijzig;
+      var naam = nettoNaam($('#wie-naam').value);
+      // 'naam in {}': woorden als 'constructor' zou de app voor een reactie aanzien.
+      if (!naam || naam in {}) { zetWieFout('Vul je voornaam in.'); $('#wie-naam').focus(); return; }
+      var nieuw = { naam: naam, begeleider: $('#wie-begeleider').checked };
+      function klaar() {
+        ik = nieuw;
+        bewaar(WSLEUTEL, ik);
+        sluitWelkom();
+        meld(eerste ? 'Hoi ' + ik.naam + '!' : 'Opgeslagen');
+      }
+      if (!ADRES) { klaar(); return; }
+
+      nieuw.code = $('#wie-code').value.trim();
+      nieuw.bcode = nieuw.begeleider ? $('#wie-bcode').value.trim() : '';
+      if (!nieuw.code) { zetWieFout('Vul de teamcode in.'); $('#wie-code').focus(); return; }
+      if (nieuw.begeleider && !nieuw.bcode) { zetWieFout('Vul de begeleiderscode in.'); $('#wie-bcode').focus(); return; }
+      var knop = $('#wie-knop'), tekst = knop.textContent;
+      knop.disabled = true;
+      knop.textContent = 'Even controleren…';
+      zetWieFout('');
+      // De codes worden eerst bij de opslag nagevraagd; pas als ze kloppen worden ze onthouden.
+      vraag({ soort: 'haal', naam: nieuw.naam, code: nieuw.code, bcode: nieuw.bcode }).then(function (a) {
+        if (nieuw.begeleider && !a.begeleider) { zetWieFout(foutTekst({ fout: 'begeleider' })); return; }
+        nieuw.team = a.team || '';
+        nieuw.bteam = a.bteam || '';
+        onthoud(a);
+        klaar();
+        werkGedeeldLogBij();
+        werkGedeeldeTestenBij();
+      }).catch(function (f) { zetWieFout(foutTekst(f)); }).then(function () {
+        knop.disabled = false;
+        knop.textContent = tekst;
+      });
+    });
   }
 
   function vraagNaam() {
-    $('#wie-form').hidden = false;
-    $('#wie-naam').focus();
-    meld('Vul eerst je naam in');
+    openWelkom(false, 'Vul eerst je naam in.');
   }
 
   // Eén moment in de sportschool: wie komt, wie niet kan en de eigen keuze.
@@ -1465,9 +1576,9 @@
   }
 
   function tekenAgenda() {
-    tekenWie();
     // Met een gedeelde opslag is de agenda pas te zien na naam en teamcode.
     var slot = opSlot();
+    $('#agenda-slot').hidden = !slot;
     $('#paneel-periode').hidden = slot;
     $('#paneel-agenda').hidden = slot;
     if (slot) return;
@@ -1490,43 +1601,6 @@
   }
 
   function bouwAgenda() {
-    $('#wie-begeleider').addEventListener('change', function () {
-      $('#wie-bcode-vak').hidden = !(ADRES && $('#wie-begeleider').checked);
-    });
-
-    $('#wie-form').addEventListener('submit', function (ev) {
-      ev.preventDefault();
-      var naam = nettoNaam($('#wie-naam').value);
-      // 'naam in {}': woorden als 'constructor' zou de app voor een reactie aanzien.
-      if (!naam || naam in {}) { meld('Vul je voornaam in'); return; }
-      var nieuw = { naam: naam, begeleider: $('#wie-begeleider').checked };
-      if (!ADRES) {
-        ik = nieuw;
-        bewaar(WSLEUTEL, ik);
-        tekenAgenda();
-        return;
-      }
-
-      nieuw.code = $('#wie-code').value.trim();
-      nieuw.bcode = nieuw.begeleider ? $('#wie-bcode').value.trim() : '';
-      if (!nieuw.code) { meld('Vul de teamcode in'); return; }
-      if (nieuw.begeleider && !nieuw.bcode) { meld('Vul de begeleiderscode in'); return; }
-      var knop = $('#wie-knop');
-      knop.disabled = true;
-      // De codes worden eerst bij de opslag nagevraagd; pas als ze kloppen worden ze onthouden.
-      vraag({ soort: 'haal', naam: nieuw.naam, code: nieuw.code, bcode: nieuw.bcode }).then(function (a) {
-        if (nieuw.begeleider && !a.begeleider) { meld(foutTekst({ fout: 'begeleider' })); return; }
-        nieuw.team = a.team || '';
-        nieuw.bteam = a.bteam || '';
-        ik = nieuw;
-        bewaar(WSLEUTEL, ik);
-        onthoud(a);
-        toonDeel('agenda');
-        werkGedeeldLogBij();
-        werkGedeeldeTestenBij();
-      }).catch(function (f) { meld(foutTekst(f)); }).then(function () { knop.disabled = false; });
-    });
-
     // Terug in de app (bijvoorbeeld na WhatsApp): haal op wat anderen intussen hebben gedaan.
     doc.addEventListener('visibilitychange', function () {
       if (doc.hidden || !ADRES) return;
@@ -1891,7 +1965,7 @@
   // ---------- Logboek naar de gedeelde opslag ----------
   //
   // Met een gedeelde opslag gaat alles wat de speler logt mee naar het Google Sheet, zodra
-  // zijn naam en teamcode bekend zijn (Agenda). Een regel krijgt 'gedeeld: true' zodra de
+  // zijn naam en teamcode bekend zijn (welkomstscherm). Een regel krijgt 'gedeeld: true' zodra de
   // opslag hem heeft bevestigd; wat nog niet verstuurd is (geen bereik) gaat de volgende
   // keer mee. 'weg' is de lijst van regels die bij de opslag nog verwijderd moeten worden.
   // ('aan' bestaat nog uit de tijd dat delen een keuze was; nu is het aan zodra er een adres is.)
@@ -1909,11 +1983,10 @@
   function zetDeelStand(el, wat, fout) {
     el.textContent = '';
     if (ADRES && opSlot()) {
-      el.append(wat + ' komt bij de begeleider zodra je je naam en teamcode hebt ingevuld bij ',
-        maak('button', { type: 'button', class: 'link', tekst: 'Agenda', onclick: function () {
-          toonDeel('agenda');
-          $('#k-wie').scrollIntoView({ behavior: rustig ? 'auto' : 'smooth', block: 'start' });
-        } }), '.');
+      el.append(wat + ' komt bij de begeleider zodra je je naam en teamcode hebt ingevuld. ',
+        maak('button', { type: 'button', class: 'link', tekst: 'Nu invullen', onclick: function () {
+          openWelkom(!!(ik && ik.naam));
+        } }));
     } else if (ADRES && fout) el.textContent = fout;
     el.hidden = !el.textContent;
   }
@@ -3159,6 +3232,7 @@
       ev.preventDefault();
       var dag = datumKeus();
       var o = oefening(keuze.oefening);
+      if (!o) return;
       var lijst = leesLog();
       // Naam, eenheid en dag gaan mee in de regel, zodat het logboek blijft kloppen als het schema later verandert.
       lijst.push({ id: Date.now().toString(36) + Math.random().toString(36).slice(2, 6), datum: dag, oefening: o.id, dag: o.dag,
@@ -3215,12 +3289,15 @@
   $('#b-intro').textContent = B.intro;
   tekenVoeding();
   bouwZoek();
+  bouwWelkom();
   bouwAgenda();
   bouwLogboek();
   bouwDelen();
   bouwTesten();
   bouwOverzicht();
-  toon(location.hash.slice(1), false);
+  tekenIkKnoppen();
+  if (moetWelkom()) openWelkom(false);
+  else toon(location.hash.slice(1), false);
   window.addEventListener('load', bouwPad);
 
   // Offline gebruik: alleen als de gids op een website staat (niet als los bestand).
