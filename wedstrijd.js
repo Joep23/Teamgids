@@ -283,8 +283,7 @@
     });
     return maak('section', { class: 'paneel', 'aria-labelledby': 'wd-k-op' },
       maak('h2', { id: 'wd-k-op', tekst: 'Wat valt op' }),
-      lijst,
-      p.bron ? maak('p', { class: 'klein', tekst: p.bron.charAt(0).toUpperCase() + p.bron.slice(1) + '.' }) : null);
+      lijst);
   }
 
   function tekenOverzicht(vak) {
