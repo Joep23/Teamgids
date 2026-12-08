@@ -1082,13 +1082,13 @@
   window.addEventListener('resize', bouwPad);
   if ('ResizeObserver' in window) new ResizeObserver(bouwPad).observe(route);
 
-  // ---------- Bewegen: agenda, training, voortgang, testen (en het overzicht) ----------
+  // ---------- Bewegen: agenda, training, logboek, testen (en het overzicht) ----------
 
   var B = INHOUD.bewegen;
   var DSLEUTEL = 'teamgids.deel.v1';
   var DELEN = ['agenda', 'training', 'voortgang', 'testen', 'overzicht'];
   var deel = lees(DSLEUTEL, 'agenda');
-  if (deel === 'logboek') deel = 'training';   // het vroegere logboek is nu training en voortgang
+  if (deel === 'logboek') deel = 'voortgang';  // het tabblad Logboek heet in de code 'voortgang'
   if (DELEN.indexOf(deel) < 0) deel = 'agenda';
   var deelKnoppen = doc.querySelectorAll('#b-wissel button');
 
@@ -1980,7 +1980,7 @@
     tekenWeek(lijst);
     tekenVoortgang(lijst);
     tekenSchema();
-    if (openId && oefening(openId)) tekenVerloop(oefening(openId));
+    tekenLoggen();
     tekenDelen();
     werkGedeeldLogBij();
   }
@@ -2001,6 +2001,7 @@
   function nogTeDelen() {
     return logDelen.aan ? leesLog().filter(function (r) { return !r.gedeeld; }) : [];
   }
+  function logKenmerk(r) { return [r.datum, r.sets, r.aantal, r.gewicht > 0 ? r.gewicht : '', r.zwaarte].join('|'); }
 
   // Alleen iets laten zien als het versturen nog niet kan (geen naam of teamcode) of mislukt.
   function zetDeelStand(el, wat, fout) {
@@ -2042,9 +2043,11 @@
             eenheid: r.eenheid + (r.per ? ' per ' + r.per : ''), gewicht: r.gewicht > 0 ? r.gewicht : '', zwaarte: r.zwaarte };
         }) });
       }).then(function () {
-        var klaar = open.map(function (r) { return r.id; });
+        // Alleen wat nog precies zo is als het verstuurd werd; wat intussen is aangepast gaat de volgende ronde mee.
+        var verstuurd = {};
+        open.forEach(function (r) { verstuurd[r.id] = logKenmerk(r); });
         bewaar(LSLEUTEL, leesLog().map(function (r) {
-          if (klaar.indexOf(r.id) >= 0) r.gedeeld = true;
+          if (verstuurd[r.id] === logKenmerk(r)) r.gedeeld = true;
           return r;
         }));
       });
@@ -2977,15 +2980,23 @@
     return KR.dagen[(i + 1) % KR.dagen.length].id;
   }
 
-  var keuze = { oefening: null, sets: 3, aantal: 10, gewicht: null, zwaarte: 5 };
-  var uitvoer = {};
-  var krachtDag = null;   // de dag die getoond wordt
-  var openId = null;      // de oefening die openstaat (daaronder staat het formulier)
+  var zwaarte = 5;        // de schuif onder de afvinklijst: hoe zwaar de training voelde
+  var krachtDag = null;   // de dag die getoond wordt, bij Training en in de afvinklijst
+  var openId = null;      // de oefening die bij Training openstaat (daaronder staat de uitleg)
 
-  function laatsteVan(id) {
+  function laatsteVan(id, lijst) {
     var gevonden = null;
-    leesLog().forEach(function (r) {
+    (lijst || leesLog()).forEach(function (r) {
       if (r.oefening === id && (!gevonden || opVolgorde(r, gevonden) > 0)) gevonden = r;
+    });
+    return gevonden;
+  }
+
+  // De regel van een oefening op één dag (de laatste, als het er meer zijn); null als die er niet is.
+  function regelOp(datum, id, lijst) {
+    var gevonden = null;
+    (lijst || leesLog()).forEach(function (r) {
+      if (r.datum === datum && r.oefening === id && (!gevonden || opVolgorde(r, gevonden) > 0)) gevonden = r;
     });
     return gevonden;
   }
@@ -2995,13 +3006,19 @@
     return /^\d{4}-\d{2}-\d{2}$/.test(v) && v <= vandaag ? v : vandaag;
   }
 
-  function gelogdOp(datum) {
-    var set = {};
-    leesLog().forEach(function (r) { if (r.datum === datum) set[r.oefening] = true; });
-    return set;
+  // Dag A of B: Training en de afvinklijst tonen altijd dezelfde dag.
+  function kiesDag(id) {
+    krachtDag = id;
+    openId = null;
+    tekenSchema();
+    tekenLoggen();
   }
 
-  // De lijst van de gekozen dag. De oefening die open is krijgt het formulier eronder.
+  // ---------- Training: het schema van de gekozen dag ----------
+  //
+  // De oefening die open is toont wat het schema zegt, de uitleg en de video. Loggen gebeurt
+  // in de afvinklijst bij Logboek.
+
   function tekenSchema() {
     var d = dagVan(krachtDag);
     krachtDag = d.id;
@@ -3013,69 +3030,210 @@
     $('#k-noot').textContent = noot;
     $('#k-noot').hidden = !noot;
 
-    var form = $('#logform');
-    $('#k-seizoen').after(form);   // eerst terug, zodat het leegmaken van de lijst het formulier niet meeneemt
     var lijst = $('#k-lijst');
     lijst.textContent = '';
-    var gedaan = gelogdOp(datumKeus());
-    var isOpen = false;
-    d.oefeningen.forEach(function (o) {
+    d.oefeningen.forEach(function (o, nr) {
       var open = o.id === openId;
-      var klaar = !!gedaan[o.id];
+      var id = 'k-detail-' + nr;
       var knop = maak('button', {
-        type: 'button', class: 'oef-kop', 'aria-expanded': String(open), 'aria-controls': open ? 'logform' : null,
-        onclick: function () { openOefening(open ? null : o.id); }
+        type: 'button', class: 'oef-kop', 'aria-expanded': String(open), 'aria-controls': id,
+        onclick: function () { openId = open ? null : o.id; tekenSchema(); }
       },
         maak('span', { class: 'oef-nr', tekst: o.nr }),
         maak('span', { class: 'oef-naam', tekst: o.naam }),
         maak('span', { class: 'oef-dos', tekst: doseringTekst(o) }),
-        maak('span', { class: 'oef-vink', role: 'img', 'aria-label': klaar ? 'gelogd' : 'nog niet gelogd' }));
-      var li = maak('li', { class: 'oef' + (open ? ' open' : '') + (klaar ? ' oef-klaar' : ''), 'data-id': o.id }, knop);
-      if (open) { li.append(form); isOpen = true; }
-      lijst.append(li);
+        maak('span', { class: 'pijl', 'aria-hidden': 'true' }));
+      lijst.append(maak('li', { class: 'oef' + (open ? ' open' : '') }, knop,
+        maak('div', { class: 'oef-detail', id: id, hidden: !open }, open ? voorschrift(o) : null)));
     });
-    form.hidden = !isOpen;
   }
 
-  function openOefening(id, scrollNaar) {
-    openId = id;
-    tekenSchema();
-    if (!id) return;
-    kies(id);
-    if (scrollNaar) {
-      var li = $('#k-lijst li.open');
-      if (li) li.scrollIntoView({ behavior: rustig ? 'auto' : 'smooth', block: 'start' });
-    }
-  }
-
-  // Wat het schema zegt bij de open oefening.
-  function tekenVoorschrift(o) {
-    var dl = $('#k-voorschrift');
-    dl.textContent = '';
-    [['Intensiteit', o.intensiteit], ['Tempo', o.tempo], ['Rust', o.rust], ['Doel', o.doel]].forEach(function (p) {
+  // Wat het schema zegt bij de open oefening, met welk gewicht je noteert en je vorige keer.
+  function voorschrift(o) {
+    var vorige = laatsteVan(o.id);
+    var dl = maak('dl', { class: 'voorschrift' });
+    [['Intensiteit', o.intensiteit], ['Tempo', o.tempo], ['Rust', o.rust], ['Doel', o.doel],
+      ['Gewicht', o.gewicht ? hoofdletter(o.gewicht) : ''],
+      ['Vorige keer', vorige ? hoeveel(vorige) + (vorige.gewicht > 0 ? ' · ' + kg(vorige.gewicht) : '') + ' (' + kortDatum(vorige.datum) + ')' : '']
+    ].forEach(function (p) {
       if (p[1]) dl.append(maak('div', null, maak('dt', { tekst: p[0] }), maak('dd', { tekst: p[1] })));
     });
-    $('#k-uitleg').textContent = o.uitleg || '';
-    $('#k-uitleg').hidden = !o.uitleg;
-    var vak = $('#k-video');
-    vak.textContent = '';
-    var v = videoKnop(o.video, o.naam);
-    if (v) vak.append(v);
+    var video = videoKnop(o.video, o.naam);
+    return [dl, o.uitleg ? maak('p', { class: 'k-uitleg', tekst: o.uitleg }) : null, video ? maak('div', { class: 'k-video' }, video) : null];
   }
 
-  function kies(id) {
-    var o = oefening(id), v = laatsteVan(id);
-    keuze.oefening = id;
-    keuze.sets = v ? v.sets : o.sets;
-    keuze.aantal = v ? v.aantal : o.aantal;
-    uitvoer.sets.textContent = keuze.sets;
-    uitvoer.aantal.textContent = keuze.aantal;
-    uitvoer.aantalNaam.textContent = hoofdletter(o.eenheid) + (o.per ? ' per ' + o.per : '');
-    uitvoer.gewicht.hidden = !o.gewicht;
-    uitvoer.gewichtNaam.textContent = 'Gewicht in kg' + (o.gewicht ? ', ' + o.gewicht : '');
-    zetGewicht(v && v.gewicht > 0 ? v.gewicht : null);
-    tekenVoorschrift(o);
-    tekenVerloop(o);
+  // ---------- Loggen: de hele training in één lijst ----------
+  //
+  // Per oefening van de gekozen dag één regel met wat je deed: kilo's, sets en aantal, vooraf
+  // ingevuld met je vorige keer en anders met het schema. Afvinken bewaart de regel op de
+  // gekozen datum; nog een keer tikken haalt hem weer weg. Verander je een getal bij een regel
+  // die al is afgevinkt, dan wordt die bijgewerkt. De zwaarte geldt voor de hele training.
+
+  var concept = {};      // per oefening wat er is ingevuld maar nog niet afgevinkt
+  var regelNr = 0;
+
+  // Het gewicht: '62,5' of '62.5'. Leeg is zonder gewicht.
+  function leesGewicht(s) {
+    var n = parseFloat(String(s).replace(',', '.'));
+    return n > 0 && n <= 500 ? Math.round(n * 100) / 100 : null;
+  }
+  function leesAantal(s, max) {
+    var n = /^\s*\d+\s*$/.test(String(s)) ? parseInt(s, 10) : 0;
+    return n >= 1 && n <= max ? n : null;
+  }
+
+  // Wat er bij een oefening staat: de regel van die dag, anders wat er is ingevuld, anders de
+  // vorige keer, anders het schema.
+  function invulling(o, datum, lijst) {
+    var r = regelOp(datum, o.id, lijst);
+    if (r) return { sets: r.sets, aantal: r.aantal, gewicht: r.gewicht > 0 ? r.gewicht : null, regel: r };
+    if (concept[o.id]) return concept[o.id];
+    var vorige = laatsteVan(o.id, lijst);
+    return { sets: vorige ? vorige.sets : o.sets, aantal: vorige ? vorige.aantal : o.aantal, gewicht: vorige && vorige.gewicht > 0 ? vorige.gewicht : null };
+  }
+
+  // Naam, eenheid en dag gaan mee in de regel, zodat het logboek blijft kloppen als het schema later verandert.
+  function nieuweRegel(o, datum, s) {
+    return { id: Date.now().toString(36) + (regelNr++ % 36).toString(36) + Math.random().toString(36).slice(2, 5),
+      datum: datum, oefening: o.id, dag: o.dag, naam: o.naam, eenheid: o.eenheid, per: o.per,
+      sets: s.sets, aantal: s.aantal, gewicht: o.gewicht && s.gewicht ? s.gewicht : null, zwaarte: zwaarte };
+  }
+
+  // Een regel die al in het logboek staat aanpassen; hij gaat daarna opnieuw naar de begeleider.
+  function pasRegelsAan(welke, wat) {
+    var raak = false;
+    var lijst = leesLog().map(function (r) {
+      if (!welke(r)) return r;
+      var anders = false;
+      Object.keys(wat).forEach(function (k) { if (r[k] !== wat[k]) { r[k] = wat[k]; anders = true; } });
+      if (anders) { delete r.gedeeld; raak = true; }
+      return r;
+    });
+    if (raak) bewaar(LSLEUTEL, lijst);
+    return raak;
+  }
+
+  // Na een wijziging vanuit een veld of de schuif: alles bijwerken behalve de lijst zelf,
+  // anders verdwijnt het veld waar je net in tikt.
+  function naVeld() {
+    var lijst = leesLog();
+    tekenWeek(lijst);
+    tekenVoortgang(lijst);
+    tekenDelen();
+    werkGedeeldLogBij();
+  }
+
+  function zetZwaarte(z) {
+    zwaarte = Math.max(1, Math.min(10, Math.round(Number(z)) || 5));
+    $('#zwaarte').value = zwaarte;
+    var woorden = B.zwaarte || [];
+    $('#zwaarte-uit').textContent = zwaarte + (woorden[zwaarte - 1] ? ' · ' + woorden[zwaarte - 1] : '');
+  }
+
+  // Eén regel van de afvinklijst.
+  function logRij(o, datum, log) {
+    var s = invulling(o, datum, log);
+    var klaar = !!s.regel;
+
+    // Een veld onthoudt wat er stond: een lege of onmogelijke invoer springt daarnaar terug
+    // (alleen het gewicht mag leeg).
+    function veld(naam, label, klas, lees, toon) {
+      var e = maak('input', { type: 'text', inputmode: naam === 'gewicht' ? 'decimal' : 'numeric', class: 'lg-in' + klas,
+        'aria-label': label + ' bij ' + o.naam, autocomplete: 'off', placeholder: naam === 'gewicht' ? '–' : null, value: toon(s[naam]) });
+      e.addEventListener('focus', function () { e.select(); });
+      e.addEventListener('keydown', function (ev) { if (ev.key === 'Enter') e.blur(); });
+      e.addEventListener('change', function () {
+        var nu = invulling(o, datum);
+        var waarde = lees(e.value);
+        if (waarde == null && (naam !== 'gewicht' || e.value.trim())) waarde = nu[naam];
+        e.value = toon(waarde);
+        if (waarde === nu[naam]) return;
+        if (nu.regel) {
+          var wat = {};
+          wat[naam] = waarde;
+          if (pasRegelsAan(function (r) { return r.id === nu.regel.id; }, wat)) { meld(o.naam + ' aangepast'); naVeld(); }
+        } else {
+          concept[o.id] = { sets: nu.sets, aantal: nu.aantal, gewicht: nu.gewicht };
+          concept[o.id][naam] = waarde;
+        }
+      });
+      return e;
+    }
+
+    var eenheid = o.eenheid === 'seconden' ? 's' : o.eenheid === 'meter' ? 'm' : '';
+    return maak('li', { class: 'lg-rij' + (klaar ? ' klaar' : ''), 'data-id': o.id },
+      maak('span', { class: 'oef-nr', tekst: o.nr }),
+      maak('span', { class: 'lg-naam', tekst: o.naam }),
+      maak('button', { type: 'button', class: 'lg-vink', 'aria-pressed': String(klaar),
+        'aria-label': o.naam + (klaar ? ': gelogd. Tik om weg te halen.' : ': afvinken'),
+        onclick: function () { vinkAf(o, datum); } }),
+      maak('div', { class: 'lg-velden' },
+        o.gewicht ? maak('span', { class: 'lg-groep' },
+          veld('gewicht', 'Gewicht in kilo (' + o.gewicht + ')', ' kg', leesGewicht, function (x) { return x ? komma(x) : ''; }),
+          maak('span', { 'aria-hidden': 'true', tekst: 'kg' })) : null,
+        maak('span', { class: 'lg-groep' },
+          veld('sets', 'Sets', '', function (x) { return leesAantal(x, 99); }, String),
+          maak('span', { 'aria-hidden': 'true', tekst: '×' }),
+          veld('aantal', hoofdletter(o.eenheid) + ' per set', '', function (x) { return leesAantal(x, 999); }, String),
+          eenheid ? maak('span', { 'aria-hidden': 'true', tekst: eenheid }) : null)));
+  }
+
+  // Afvinken bewaart de regel; nog een keer tikken haalt hem weg (de getallen blijven staan).
+  function vinkAf(o, datum) {
+    var s = invulling(o, datum);
+    if (s.regel) {
+      ookDaarWeg([s.regel]);
+      bewaar(LSLEUTEL, leesLog().filter(function (r) { return r.id !== s.regel.id; }));
+      concept[o.id] = { sets: s.sets, aantal: s.aantal, gewicht: s.gewicht };
+      meld(o.naam + ' weggehaald');
+    } else {
+      bewaar(LSLEUTEL, leesLog().concat([nieuweRegel(o, datum, s)]));
+      delete concept[o.id];
+      voorbeeldAan = false;
+      meld(o.naam + ' gelogd');
+    }
+    tekenLogboek();
+    var knop = $('#lg-lijst [data-id="' + o.id + '"] .lg-vink');
+    if (knop) knop.focus({ preventScroll: true });
+  }
+
+  // Alles wat op deze datum nog niet is afgevinkt in één keer, met de getallen die er staan.
+  function logAlles() {
+    var d = dagVan(krachtDag), datum = datumKeus(), log = leesLog();
+    var nieuw = d.oefeningen.filter(function (o) { return !regelOp(datum, o.id, log); }).map(function (o) {
+      var r = nieuweRegel(o, datum, invulling(o, datum, log));
+      delete concept[o.id];
+      return r;
+    });
+    if (!nieuw.length) return;
+    bewaar(LSLEUTEL, log.concat(nieuw));
+    voorbeeldAan = false;
+    meld(d.naam + ' gelogd');
+    tekenLogboek();
+  }
+
+  function tekenLoggen() {
+    var d = dagVan(krachtDag), datum = datumKeus(), log = leesLog();
+    krachtDag = d.id;
+    doc.querySelectorAll('#lg-dagen button').forEach(function (k) {
+      k.setAttribute('aria-pressed', String(k.dataset.dag === d.id));
+    });
+    var gelogd = d.oefeningen.map(function (o) { return regelOp(datum, o.id, log); }).filter(Boolean).sort(opVolgorde);
+    // De schuif staat op de zwaarte van deze training, als die al gelogd is.
+    if (gelogd.length) zetZwaarte(gelogd[gelogd.length - 1].zwaarte);
+
+    var lijst = $('#lg-lijst');
+    lijst.textContent = '';
+    d.oefeningen.forEach(function (o) { lijst.append(logRij(o, datum, log)); });
+
+    var n = gelogd.length, alle = d.oefeningen.length;
+    var knop = $('#lg-alles');
+    knop.hidden = n === alle;
+    knop.textContent = n ? 'De rest ook loggen' : 'Hele training loggen';
+    var stand = $('#lg-stand');
+    stand.textContent = n === alle ? d.naam + ' is gelogd op ' + dagTekst(datum) + '.' : n + ' van ' + alle + ' gelogd';
+    stand.hidden = !n;
+    stand.classList.toggle('klaar', n === alle);
   }
 
   // ---------- Uitlegvideo ----------
@@ -3248,17 +3406,6 @@
       (klein ? 'gelijk' : tekstVan(Math.abs(d))) + ' sinds ' + kortDatum(sinds));
   }
 
-  // De grafiek onder de open oefening van de krachttraining.
-  function tekenVerloop(o) {
-    var vak = $('#k-verloop'), uit = $('#vorige');
-    vak.textContent = '';
-    var regels = leesLog().filter(function (r) { return r.oefening === o.id; }).sort(opVolgorde);
-    uit.hidden = !regels.length;
-    if (!regels.length) return;
-    var deel = grafiek(regels, o, uit, 'Vorige keer', vak.clientWidth);
-    if (deel) vak.append(deel);
-  }
-
   // Het verloop in het klein, voor de lijsten per oefening en per test: de laatste keer is een stip.
   // Eén rij getallen, of (bij links en rechts) twee even lange rijen op dezelfde schaal; een
   // ontbrekende uitslag is null.
@@ -3319,106 +3466,38 @@
       maak('h3', { class: 'dagkop', tekst: z.weekTitel }), week)));
   }
 
-  // ---------- Het formulier ----------
-
-  function teller(naam, veld, label) {
-    function stap(richting) {
-      var o = oefening(keuze.oefening);
-      var grootte = veld === 'aantal' ? (o.stap || 1) : 1;
-      keuze[veld] = Math.max(1, Math.min(999, keuze[veld] + richting * grootte));
-      uit.textContent = keuze[veld];
-    }
-    var uit = maak('output', { 'aria-live': 'polite', tekst: String(keuze[veld]) });
-    var kop = maak('span', { class: 'naam', tekst: naam });
-    uitvoer[veld] = uit;
-    if (veld === 'aantal') uitvoer.aantalNaam = kop;
-    return maak('div', { class: 'teller', role: 'group', 'aria-label': label },
-      kop,
-      maak('div', { class: 'rij' },
-        maak('button', { type: 'button', 'aria-label': label + ' omlaag', tekst: '−', onclick: function () { stap(-1); } }),
-        uit,
-        maak('button', { type: 'button', 'aria-label': label + ' omhoog', tekst: '+', onclick: function () { stap(1); } })));
-  }
-
-  // Het gewicht: typen kan ook ('62,5'). Leeg is zonder gewicht.
-  function leesGewicht(s) {
-    var n = parseFloat(String(s).replace(',', '.'));
-    return n > 0 && n <= 500 ? Math.round(n * 100) / 100 : null;
-  }
-  function zetGewicht(x) {
-    keuze.gewicht = x;
-    uitvoer.gewichtVeld.value = x ? komma(x) : '';
-  }
-
-  function gewichtTeller() {
-    function stap(richting) {
-      var s = oefening(keuze.oefening).gewichtStap || 2.5;
-      var nu = keuze.gewicht || 0;
-      // Naar de volgende ronde stap: van 61 met 2,5 naar 62,5 of 60.
-      var nieuw = richting > 0 ? (Math.floor(nu / s + 1e-9) + 1) * s : (Math.ceil(nu / s - 1e-9) - 1) * s;
-      zetGewicht(nieuw > 0 ? Math.min(500, Math.round(nieuw * 100) / 100) : null);
-    }
-    var veld = maak('input', { type: 'text', inputmode: 'decimal', id: 'log-kg', autocomplete: 'off', placeholder: '–' });
-    veld.addEventListener('input', function () { keuze.gewicht = leesGewicht(veld.value); });
-    veld.addEventListener('change', function () { zetGewicht(keuze.gewicht); });
-    var kop = maak('label', { class: 'naam', for: 'log-kg' });
-    uitvoer.gewichtVeld = veld;
-    uitvoer.gewichtNaam = kop;
-    uitvoer.gewicht = maak('div', { class: 'teller teller-kg', role: 'group', 'aria-label': 'Gewicht' },
-      kop,
-      maak('div', { class: 'rij' },
-        maak('button', { type: 'button', 'aria-label': 'Gewicht omlaag', tekst: '−', onclick: function () { stap(-1); } }),
-        maak('span', { class: 'kgveld' }, veld, maak('span', { 'aria-hidden': 'true', tekst: 'kg' })),
-        maak('button', { type: 'button', 'aria-label': 'Gewicht omhoog', tekst: '+', onclick: function () { stap(1); } })));
-    return uitvoer.gewicht;
-  }
-
-  function zwaarteTekst() {
-    var w = B.zwaarte || [];
-    $('#zwaarte-uit').textContent = keuze.zwaarte + (w[keuze.zwaarte - 1] ? ' · ' + w[keuze.zwaarte - 1] : '');
-  }
+  // ---------- Opbouwen ----------
 
   function bouwLogboek() {
-    $('#tellers').append(gewichtTeller(), teller('Sets', 'sets', 'Sets'), teller('Herhalingen', 'aantal', 'Aantal per set'));
-
     KR.dagen.forEach(function (d) {
-      $('#k-dagen').append(maak('button', { type: 'button', 'data-dag': d.id, tekst: d.naam, onclick: function () {
-        krachtDag = d.id;
-        openId = null;
-        tekenSchema();
-      } }));
+      ['#k-dagen', '#lg-dagen'].forEach(function (waar) {
+        $(waar).append(maak('button', { type: 'button', 'data-dag': d.id, tekst: d.naam, onclick: function () { kiesDag(d.id); } }));
+      });
     });
     tekenWarming();
     tekenSeizoen();
     krachtDag = beginDag();
 
+    // De zwaarte geldt voor de hele training: schuiven past ook aan wat er die dag al gelogd is.
     var schuif = $('#zwaarte');
-    schuif.addEventListener('input', function () { keuze.zwaarte = Number(schuif.value); zwaarteTekst(); });
-    zwaarteTekst();
+    schuif.addEventListener('input', function () { zetZwaarte(schuif.value); });
+    schuif.addEventListener('change', function () {
+      var d = dagVan(krachtDag), datum = datumKeus();
+      var raak = pasRegelsAan(function (r) {
+        return r.datum === datum && d.oefeningen.some(function (o) { return o.id === r.oefening; });
+      }, { zwaarte: zwaarte });
+      if (raak) naVeld();
+    });
+    zetZwaarte(zwaarte);
 
     var datum = $('#datum');
     datum.value = datum.max = iso(new Date());
-    datum.addEventListener('change', tekenSchema);
+    datum.addEventListener('change', tekenLoggen);
 
-    $('#logform').addEventListener('submit', function (ev) {
-      ev.preventDefault();
-      var dag = datumKeus();
-      var o = oefening(keuze.oefening);
-      if (!o) return;
-      var lijst = leesLog();
-      // Naam, eenheid en dag gaan mee in de regel, zodat het logboek blijft kloppen als het schema later verandert.
-      lijst.push({ id: Date.now().toString(36) + Math.random().toString(36).slice(2, 6), datum: dag, oefening: o.id, dag: o.dag,
-        naam: o.naam, eenheid: o.eenheid, per: o.per, sets: keuze.sets, aantal: keuze.aantal,
-        gewicht: o.gewicht && keuze.gewicht ? keuze.gewicht : null, zwaarte: keuze.zwaarte });
-      bewaar(LSLEUTEL, lijst);
-      voorbeeldAan = false;
-      meld(o.naam + ' gelogd');
-      // Door naar de volgende oefening van de dag die op deze datum nog niet gelogd is.
-      var rest = dagVan(o.dag).oefeningen, gedaan = gelogdOp(dag);
-      var volgende = rest.slice(rest.indexOf(o) + 1).filter(function (x) { return !gedaan[x.id]; })[0] || null;
-      openId = volgende ? volgende.id : null;
-      tekenLogboek();
-      if (volgende) openOefening(volgende.id, true);
+    $('#lg-alles').addEventListener('click', logAlles);
+    $('#k-naar-log').addEventListener('click', function () {
+      toonDeel('voortgang');
+      $('#b-wissel').scrollIntoView({ behavior: rustig ? 'auto' : 'smooth', block: 'start' });
     });
 
     $('#download').addEventListener('click', function () {
@@ -3436,7 +3515,6 @@
     });
 
     $('#v-toon-voorbeeld').addEventListener('click', function () { toonVoorbeeld(true); });
-    $('#v-naar-training').addEventListener('click', function () { toonDeel('training'); window.scrollTo(0, 0); });
     $('#v-sluit-voorbeeld').addEventListener('click', function () { toonVoorbeeld(false); });
 
     $('#wis').addEventListener('click', function () {

@@ -510,13 +510,6 @@ legend, .veld { display: block; padding: 0; margin: 0 0 8px; font-weight: 700; f
 
 .vorige { margin: 0 0 14px; font-size: .88rem; color: var(--inkt-2); }
 
-.tellers { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin: 0 0 16px; }
-.teller { background: #fff; border: 1.5px solid var(--lijn); border-radius: 14px; padding: 10px; }
-.teller .naam { display: block; font-size: .8rem; font-weight: 700; color: var(--inkt-2); margin-bottom: 6px; }
-.teller .rij { display: flex; align-items: center; justify-content: space-between; }
-.teller button { width: 42px; height: 42px; border-radius: 50%; border: 0; background: var(--zand); font-size: 1.35rem; font-weight: 700; line-height: 1; color: var(--inkt); cursor: pointer; }
-.teller output { font-size: 1.5rem; font-weight: 850; font-variant-numeric: tabular-nums; }
-
 input[type="range"] { width: 100%; height: 32px; margin: 0 0 14px; accent-color: var(--goed); }
 .paneel input[type="date"],
 .paneel input[type="time"],
@@ -788,7 +781,7 @@ mark { background: #ffeeb8; color: inherit; border-radius: 4px; padding: 0 2px; 
 .route.ander-pad .station.bereikt .knoop { background: #7fe0b0; border-color: #7fe0b0; }
 .route.ander-pad .klok { color: #7fe0b0; }
 
-/* Krachttraining: dag A of B, de oefeningen van die dag en het formulier onder de open oefening. */
+/* Krachttraining: dag A of B, de oefeningen van die dag en de uitleg onder de open oefening. */
 
 .dagkeus {
   display: grid;
@@ -819,7 +812,7 @@ mark { background: #ffeeb8; color: inherit; border-radius: 4px; padding: 0 2px; 
 .oef { border-bottom: 1px solid var(--lijn); }
 .oef-kop {
   display: grid;
-  grid-template-columns: 34px 1fr auto 24px;
+  grid-template-columns: 34px 1fr auto 16px;
   gap: 10px;
   align-items: center;
   width: 100%;
@@ -845,29 +838,19 @@ mark { background: #ffeeb8; color: inherit; border-radius: 4px; padding: 0 2px; 
 .oef.open .oef-nr { background: var(--inkt); color: var(--kaart); }
 .oef-naam { font-weight: 700; line-height: 1.3; }
 .oef-dos { font-size: .86rem; font-weight: 700; color: var(--inkt-2); white-space: nowrap; font-variant-numeric: tabular-nums; }
-.oef-vink { width: 22px; height: 22px; border-radius: 50%; border: 2px solid var(--lijn); }
-.oef-klaar .oef-vink { background: var(--goed); border-color: var(--goed); position: relative; }
-.oef-klaar .oef-vink::after {
-  content: '';
-  position: absolute;
-  left: 6px;
-  top: 2px;
-  width: 5px;
-  height: 10px;
-  border-right: 2.5px solid #fff;
-  border-bottom: 2.5px solid #fff;
-  transform: rotate(45deg);
-}
+.oef-kop .pijl { margin: 0 2px 4px 0; justify-self: center; }
+.oef-kop[aria-expanded="true"] .pijl { transform: rotate(-135deg); margin-bottom: -4px; }
+.oef-detail { padding: 2px 0 14px; }
+.oef-detail > :last-child { margin-bottom: 0; }
 /* Op een smal scherm komt de dosering onder de naam. */
 @media (max-width: 380px) {
-  .oef-kop { grid-template-columns: 34px 1fr 24px; }
+  .oef-kop { grid-template-columns: 34px 1fr 16px; }
   .oef-dos { grid-column: 2; grid-row: 2; margin-top: -6px; }
-  .oef-vink { grid-column: 3; grid-row: 1 / span 2; }
+  .oef-kop .pijl { grid-column: 3; grid-row: 1 / span 2; }
   .warming li { grid-template-columns: 1fr; }
   .w-dos { text-align: left; }
 }
 
-.logform { padding: 2px 0 18px; }
 .voorschrift { display: grid; gap: 6px; margin: 0 0 12px; padding: 12px 14px; border-radius: 14px; background: var(--zand); font-size: .9rem; }
 .voorschrift div { display: grid; grid-template-columns: 86px 1fr; gap: 10px; }
 .voorschrift dt { font-weight: 750; color: var(--inkt-2); }
@@ -916,29 +899,48 @@ mark { background: #ffeeb8; color: inherit; border-radius: 4px; padding: 0 2px; 
 .verloop-svg .stip { fill: var(--goed); stroke: var(--kaart); stroke-width: 2; }
 .verloop-svg .richel { stroke: var(--inkt-2); stroke-width: 1; }
 .verloop-svg .eind { fill: var(--inkt); font-size: 12px; font-weight: 800; font-variant-numeric: tabular-nums; }
-#vorige { min-height: 1.3em; }
-
-/* Gewicht: over de hele breedte, met een veld waarin je ook kunt typen. */
-.teller-kg { grid-column: 1 / -1; }
-.kgveld { display: flex; align-items: baseline; justify-content: center; gap: 4px; font-weight: 750; color: var(--inkt-2); }
-.paneel .kgveld input {
-  width: 5.2ch;
-  min-height: 0;
+/* Training loggen: de hele training in één lijst. Per oefening de getallen en een vinkje. */
+#k-naar-log { margin: 16px 0 4px; }
+.lg-datum { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin: 0 0 10px; }
+.lg-datum label { font-weight: 700; font-size: .92rem; }
+.paneel .lg-datum input { width: auto; min-height: 40px; margin: 0; padding: 6px 10px; }
+.lg-hulp { margin: 0; font-size: .88rem; color: var(--inkt-2); }
+.lg-lijst { list-style: none; margin: 10px 0 18px; padding: 0; border-top: 1px solid var(--lijn); }
+.lg-rij { display: grid; grid-template-columns: 34px minmax(0, 1fr) 44px; gap: 6px 10px; align-items: center; padding: 10px 0; border-bottom: 1px solid var(--lijn); }
+.lg-rij .oef-nr { grid-row: 1 / span 2; }
+.lg-rij.klaar .oef-nr { background: #d3efdf; }
+.lg-naam { font-weight: 700; line-height: 1.3; }
+.lg-velden { grid-column: 2; display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; font-size: .88rem; font-weight: 700; color: var(--inkt-2); }
+.lg-groep { display: inline-flex; align-items: center; gap: 4px; }
+.paneel .lg-velden input.lg-in {
+  width: 40px;
+  min-height: 38px;
   margin: 0;
-  padding: 2px 4px;
-  border: 0;
-  border-bottom: 2px solid var(--lijn);
-  border-radius: 0;
-  background: none;
+  padding: 4px 2px;
+  border: 1.5px solid var(--lijn);
+  border-radius: 10px;
+  background: #fff;
   color: var(--inkt);
   font: inherit;
-  font-size: 1.5rem;
-  font-weight: 850;
+  font-size: 1rem;
+  font-weight: 800;
   text-align: center;
   font-variant-numeric: tabular-nums;
 }
-.paneel .kgveld input:focus { outline: none; border-bottom-color: var(--goed); }
-.paneel .kgveld input::placeholder { color: var(--inkt-2); }
+.paneel .lg-velden input.lg-in.kg { width: 54px; }
+.paneel .lg-velden input.lg-in::placeholder { color: var(--inkt-2); font-weight: 600; }
+@media (max-width: 370px) {
+  .paneel .lg-velden input.lg-in { width: 38px; }
+  .paneel .lg-velden input.lg-in.kg { width: 50px; }
+}
+.paneel .lg-velden input.lg-in:focus { outline: none; border-color: var(--goed); box-shadow: 0 0 0 2px rgba(31, 138, 91, .18); }
+.lg-vink { grid-column: 3; grid-row: 1 / span 2; position: relative; width: 44px; height: 44px; padding: 0; border: 2px solid #cfc8b6; border-radius: 50%; background: #fff; cursor: pointer; }
+.lg-vink::after { content: ""; position: absolute; left: 15px; top: 9px; width: 8px; height: 16px; border-right: 3px solid var(--lijn); border-bottom: 3px solid var(--lijn); transform: rotate(45deg); }
+.lg-vink[aria-pressed="true"] { background: var(--goed); border-color: var(--goed); }
+.lg-vink[aria-pressed="true"]::after { border-color: #fff; }
+.lg-vink:focus-visible { outline: 3px solid var(--korf); outline-offset: 2px; }
+.lg-stand { margin: 12px 0 0; font-size: .9rem; font-weight: 700; color: var(--inkt-2); text-align: center; }
+.lg-stand.klaar { margin-top: 0; padding: 12px 14px; border-radius: 14px; background: #d3efdf; color: #0f5a3a; }
 
 /* Warming-up en seizoen */
 .warming { list-style: none; margin: 10px 0 0; padding: 0; }
@@ -1107,7 +1109,7 @@ mark { background: #ffeeb8; color: inherit; border-radius: 4px; padding: 0 2px; 
 .dagkop + .wd-legenda { margin-top: 6px; }
 .wd-noot { margin: 0 0 10px; font-size: .82rem; color: var(--inkt-2); }
 
-/* Wie was er beter? De kerncijfers als rijen, de betere vet */
+/* Statistieken: de kerncijfers als rijen, de hoogste vet */
 .wd-vs { margin: 0 0 4px; }
 .wd-vsrij {
   display: grid;

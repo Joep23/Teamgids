@@ -145,7 +145,7 @@
       <div class="takken" id="b-wissel" role="group" aria-label="Onderdeel van bewegen">
         <button type="button" data-deel="agenda">Agenda</button>
         <button type="button" data-deel="training">Training</button>
-        <button type="button" data-deel="voortgang">Voortgang</button>
+        <button type="button" data-deel="voortgang">Logboek</button>
         <button type="button" data-deel="testen">Testen</button>
         <button type="button" data-deel="overzicht" hidden>Team</button>
       </div>
@@ -189,7 +189,7 @@
         </section>
       </div>
 
-      <!-- Training: het krachtschema; loggen gebeurt bij de oefening zelf -->
+      <!-- Training: het krachtschema met per oefening de uitleg. Loggen gebeurt bij Logboek. -->
       <div id="deel-training" hidden>
         <section class="paneel" aria-labelledby="k-log">
           <h2 id="k-log">Krachttraining</h2>
@@ -198,27 +198,28 @@
           <div class="k-warming" id="k-warming"></div>
           <ol class="schema" id="k-lijst"></ol>
           <p class="klein" id="k-noot"></p>
+          <button type="button" class="knop vol" id="k-naar-log">Deze training loggen</button>
           <div class="k-seizoen" id="k-seizoen"></div>
-
-          <!-- Het formulier staat onder de oefening die open is (app.js zet het daar neer). -->
-          <form id="logform" class="logform" hidden>
-            <dl class="voorschrift" id="k-voorschrift"></dl>
-            <p class="k-uitleg" id="k-uitleg" hidden></p>
-            <div class="k-video" id="k-video"></div>
-            <div class="verloop" id="k-verloop"></div>
-            <p class="vorige" id="vorige" hidden></p>
-            <div class="tellers" id="tellers"></div>
-            <label class="veld" for="zwaarte">Hoe zwaar voelde het? <output id="zwaarte-uit" for="zwaarte"></output></label>
-            <input type="range" id="zwaarte" min="1" max="10" step="1" value="5">
-            <label class="veld" for="datum">Wanneer?</label>
-            <input type="date" id="datum">
-            <button type="submit" class="knop vol">Opslaan in logboek</button>
-          </form>
         </section>
       </div>
 
-      <!-- Voortgang: deze week en alles wat je gelogd hebt -->
+      <!-- Logboek (in de code 'voortgang'): de training afvinken, deze week en de voortgang -->
       <div id="deel-voortgang" hidden>
+        <section class="paneel" aria-labelledby="k-loggen">
+          <h2 id="k-loggen">Training loggen</h2>
+          <div class="dagkeus" id="lg-dagen" role="group" aria-label="Welke training"></div>
+          <div class="lg-datum">
+            <label for="datum">Wanneer?</label>
+            <input type="date" id="datum">
+          </div>
+          <p class="lg-hulp">Vul in wat je deed en vink het af.</p>
+          <ol class="lg-lijst" id="lg-lijst"></ol>
+          <label class="veld" for="zwaarte">Hoe zwaar was het? <output id="zwaarte-uit" for="zwaarte"></output></label>
+          <input type="range" id="zwaarte" min="1" max="10" step="1" value="5">
+          <button type="button" class="knop vol" id="lg-alles">Hele training loggen</button>
+          <p class="lg-stand" id="lg-stand" role="status" hidden></p>
+        </section>
+
         <section class="paneel" aria-labelledby="k-week">
           <h2 id="k-week">Deze week</h2>
           <div class="weekkop">
@@ -237,16 +238,15 @@
         </section>
 
         <section class="paneel" aria-labelledby="k-hist">
-          <h2 id="k-hist">Alle trainingen</h2>
+          <h2 id="k-hist">Voortgang</h2>
           <p class="v-sinds" id="v-sinds"></p>
           <div class="voorbeeldbalk" id="v-voorbeeld" hidden>
             <span>Voorbeeld met verzonnen getallen</span>
             <button type="button" class="link" id="v-sluit-voorbeeld">Sluiten</button>
           </div>
           <div class="v-leeg" id="v-leeg">
-            <p class="leeg">Nog niets gelogd. Je logt bij Training, onder de oefening die je doet.</p>
+            <p class="leeg">Nog niets gelogd. Wat je hierboven afvinkt, zie je hier terug.</p>
             <div class="v-leeg-knoppen">
-              <button type="button" class="knop smal" id="v-naar-training">Naar Training</button>
               <button type="button" class="knop licht smal" id="v-toon-voorbeeld">Bekijk een voorbeeld</button>
             </div>
           </div>

@@ -103,7 +103,7 @@
     if (w.rust) vak.append(maak('p', { class: 'wd-rust', tekst: 'rust ' + w.rust[0] + '–' + w.rust[1] }));
   }
 
-  // ---------- Overzicht: wie was er beter? ----------
+  // ---------- Overzicht: de statistieken ----------
 
   function legenda() {
     return maak('p', { class: 'wd-legenda' },
@@ -291,8 +291,8 @@
     var uit = maak('p', { class: 'wd-uit', 'aria-live': 'polite' });
     var duel = duels();
     vak.append(
-      maak('section', { class: 'paneel', 'aria-labelledby': 'wd-k-beter' },
-        maak('h2', { id: 'wd-k-beter', tekst: 'Wie was er beter?' }),
+      maak('section', { class: 'paneel', 'aria-labelledby': 'wd-k-stat' },
+        maak('h2', { id: 'wd-k-stat', tekst: 'Statistieken' }),
         legenda(),
         tegels(),
         maak('h3', { class: 'dagkop', tekst: 'De voorsprong door de wedstrijd' }),

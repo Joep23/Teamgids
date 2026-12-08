@@ -450,7 +450,7 @@ window.INHOUD = {
 
   bewegen: {
     titel: 'Samen trainen',
-    intro: 'Spreek af wanneer je naar de sportschool gaat en houd bij wat je doet.',
+    intro: 'Spreek af wanneer je traint, bekijk het schema en vink af wat je hebt gedaan.',
 
     // De gedeelde opslag: het adres van de web-app bij het Google Sheet van de club
     // (begint met https://script.google.com/ en eindigt op /exec).
@@ -651,7 +651,7 @@ window.INHOUD = {
   // (welke wedstrijden erin gaan: data\teamgids.csv daar). Zonder wedstrijden is er geen knop.
   wedstrijd: {
     titel: 'Terugkijken op de wedstrijd',
-    intro: 'Wat het AI-model uit de livestream haalt: wie er beter was, waar er geschoten werd en of jullie het volhielden.',
+    intro: 'Wat het AI-model uit de livestream haalt: de statistieken, waar er geschoten werd en of jullie het volhielden.',
     // Voor de tweede regel bij een punt onder 'Wat valt op'.
     aanleiding: 'Mogelijke aanleiding: ',
   },
