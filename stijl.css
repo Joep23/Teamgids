@@ -620,6 +620,11 @@ mark { background: #ffeeb8; color: inherit; border-radius: 4px; padding: 0 2px; 
 .punt.met { background: #d3efdf; color: #0f5a3a; box-shadow: inset 0 0 0 1.5px var(--goed); }
 .punt.zonder { background: #ffe3d3; color: #8a3410; box-shadow: inset 0 0 0 1.5px var(--let); }
 .punt.geen { visibility: hidden; }
+/* Het getal precies in het midden: alleen de hoogte van de cijfers telt (anders staat het
+   in sommige lettertypen, zoals dat van Windows, iets te laag). */
+@supports (text-box: trim-both cap alphabetic) {
+  .punt { display: inline-block; height: auto; min-height: 18px; padding: calc((18px - 1cap) / 2) 5px; text-align: center; text-box: trim-both cap alphabetic; }
+}
 .legenda { display: flex; flex-wrap: wrap; gap: 6px 14px; margin: 12px 0 0; padding: 12px 0 0; border-top: 1px solid var(--lijn); list-style: none; font-size: .8rem; color: var(--inkt-2); }
 .legenda li { display: flex; align-items: center; gap: 6px; }
 .vlak { width: 18px; height: 18px; border-radius: 6px; background: var(--zand); box-shadow: inset 0 0 0 1px var(--lijn); }
@@ -629,9 +634,7 @@ mark { background: #ffeeb8; color: inherit; border-radius: 4px; padding: 0 2px; 
 
 /* Logboek delen en het overzicht voor de begeleider */
 
-.log-deel { margin-top: 16px; padding-top: 14px; border-top: 1px solid var(--lijn); }
-.log-deel .vink { margin-bottom: 0; }
-.log-deel .klein { margin-top: 4px; }
+.klein.log-deel { margin-top: 16px; padding-top: 14px; border-top: 1px solid var(--lijn); }
 
 .ov-rij { display: grid; grid-template-columns: 1fr repeat(4, 40px); gap: 4px; align-items: center; padding: 6px 0; border-top: 1px solid var(--lijn); }
 .ov-kop { border-top: 0; padding: 0 0 2px; font-size: .72rem; font-weight: 800; color: var(--inkt-2); text-align: center; }

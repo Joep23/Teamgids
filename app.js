@@ -1059,8 +1059,8 @@
 
   // ---------- De gedeelde opslag ----------
   //
-  // Staat er in inhoud.js een adres bij 'koppeling', dan gaan de agenda en (als de speler
-  // dat aanzet) het logboek naar het Google Sheet van de club. Elk bericht krijgt de naam
+  // Staat er in inhoud.js een adres bij 'koppeling', dan gaan de agenda, het logboek en de
+  // testen naar het Google Sheet van de club. Elk bericht krijgt de naam
   // en de teamcode mee; het script bij het Sheet (koppeling/Code.gs) controleert de code.
   // Zonder adres draait de proefversie, die alles op het eigen toestel houdt.
 
@@ -1119,7 +1119,7 @@
     return String(s).replace(/[\u0000-\u001f\u007f]/g, ' ').replace(/^[=+\-@\s]+/, '').trim().slice(0, 30).replace(/\s+/g, ' ').trim();
   }
 
-  // De agenda en het logboek delen kan pas als naam en teamcode bekend zijn.
+  // De agenda en het versturen van logboek en testen kan pas als naam en teamcode bekend zijn.
   function opSlot() { return !!ADRES && !(ik && ik.naam && ik.code); }
   function magOverzicht() { return !!(ADRES && ik && ik.naam && ik.code && ik.begeleider && ik.bcode); }
 
@@ -1522,6 +1522,8 @@
         bewaar(WSLEUTEL, ik);
         onthoud(a);
         toonDeel('agenda');
+        werkGedeeldLogBij();
+        werkGedeeldeTestenBij();
       }).catch(function (f) { meld(foutTekst(f)); }).then(function () { knop.disabled = false; });
     });
 
@@ -1565,8 +1567,9 @@
     var vaste = (B.agenda.vast || []).map(function (v) { return v.naam.toLowerCase(); })
       .filter(function (naam, i, alle) { return alle.indexOf(naam) === i; });
     $('#legenda').append(
-      maak('li', {}, maak('span', { class: 'punt met', tekst: '4' }), 'komen, met begeleider'),
-      maak('li', {}, maak('span', { class: 'punt zonder', tekst: '2' }), 'komen, nog geen begeleider'));
+      // Alleen de kleur: het getal in een dag is het aantal aanmeldingen.
+      maak('li', {}, maak('span', { class: 'punt met', 'aria-hidden': 'true' }), 'aanmeldingen, met begeleider'),
+      maak('li', {}, maak('span', { class: 'punt zonder', 'aria-hidden': 'true' }), 'aanmeldingen, nog geen begeleider'));
     if (vaste.length) $('#legenda').append(maak('li', {}, maak('span', { class: 'vlak' }), vaste.join(', ')));
 
     formulier.addEventListener('submit', function (ev) {
@@ -1885,30 +1888,39 @@
     werkGedeeldLogBij();
   }
 
-  // ---------- Logboek delen met de begeleider ----------
+  // ---------- Logboek naar de gedeelde opslag ----------
   //
-  // Alleen met een gedeelde opslag, en alleen als de speler het zelf aanzet. Een regel
-  // krijgt 'gedeeld: true' zodra de opslag hem heeft bevestigd; wat nog niet verstuurd is
-  // (geen bereik) gaat de volgende keer mee. 'weg' is de lijst van regels die bij de
-  // opslag nog verwijderd moeten worden.
+  // Met een gedeelde opslag gaat alles wat de speler logt mee naar het Google Sheet, zodra
+  // zijn naam en teamcode bekend zijn (Agenda). Een regel krijgt 'gedeeld: true' zodra de
+  // opslag hem heeft bevestigd; wat nog niet verstuurd is (geen bereik) gaat de volgende
+  // keer mee. 'weg' is de lijst van regels die bij de opslag nog verwijderd moeten worden.
+  // ('aan' bestaat nog uit de tijd dat delen een keuze was; nu is het aan zodra er een adres is.)
 
   var LDSLEUTEL = 'teamgids.logdelen.v1';
   var logDelen = lees(LDSLEUTEL, null) || {};
-  logDelen = { aan: !!logDelen.aan, weg: Array.isArray(logDelen.weg) ? logDelen.weg : [] };
+  logDelen = { aan: !!ADRES, weg: Array.isArray(logDelen.weg) ? logDelen.weg : [] };
   var delenBezig = false, delenFout = '';
 
   function nogTeDelen() {
     return logDelen.aan ? leesLog().filter(function (r) { return !r.gedeeld; }) : [];
   }
 
+  // Alleen iets laten zien als het versturen nog niet kan (geen naam of teamcode) of mislukt.
+  function zetDeelStand(el, wat, fout) {
+    el.textContent = '';
+    if (ADRES && opSlot()) {
+      el.append(wat + ' komt bij de begeleider zodra je je naam en teamcode hebt ingevuld bij ',
+        maak('button', { type: 'button', class: 'link', tekst: 'Agenda', onclick: function () {
+          toonDeel('agenda');
+          $('#k-wie').scrollIntoView({ behavior: rustig ? 'auto' : 'smooth', block: 'start' });
+        } }), '.');
+    } else if (ADRES && fout) el.textContent = fout;
+    el.hidden = !el.textContent;
+  }
+
   function tekenDelen() {
-    $('#log-deel').hidden = !ADRES || voorbeeldAan;
-    if (!ADRES) return;
-    var open = nogTeDelen().length;
-    $('#log-delen').checked = logDelen.aan;
-    $('#log-delen-stand').textContent = delenFout ? delenFout
-      : logDelen.aan ? (open ? 'Nog ' + open + (open === 1 ? ' regel' : ' regels') + ' te versturen.' : 'De begeleider ziet wat je logt.')
-      : logDelen.weg.length ? 'Wat je deelde wordt weggehaald.' : '';
+    zetDeelStand($('#log-delen-stand'), 'Je logboek', voorbeeldAan ? '' : delenFout);
+    if (voorbeeldAan) $('#log-delen-stand').hidden = true;
   }
 
   // Eerst weghalen wat verwijderd is, dan versturen wat nieuw is. Mislukt het, dan blijft het klaarstaan.
@@ -1964,31 +1976,6 @@
 
   function bouwDelen() {
     window.addEventListener('online', werkGedeeldLogBij);
-    $('#log-delen').addEventListener('change', function () {
-      var aan = $('#log-delen').checked;
-      var lijst = leesLog();
-      if (aan && opSlot()) {
-        $('#log-delen').checked = false;
-        meld('Vul eerst je naam en de teamcode in bij Agenda');
-        return;
-      }
-      if (aan) {
-        // Wat nog op het toestel staat wordt (opnieuw) verstuurd en hoeft dus niet meer weg.
-        var hier = lijst.map(function (r) { return r.id; });
-        logDelen.weg = logDelen.weg.filter(function (id) { return hier.indexOf(id) < 0; });
-        logDelen.aan = true;
-        bewaar(LDSLEUTEL, logDelen);
-      } else {
-        // Stoppen met delen haalt ook weg wat de begeleider al kon zien.
-        ookDaarWeg(lijst);
-        logDelen.aan = false;
-        bewaar(LDSLEUTEL, logDelen);
-        bewaar(LSLEUTEL, lijst.map(function (r) { r.gedeeld = false; return r; }));
-      }
-      delenFout = '';
-      tekenDelen();
-      werkGedeeldLogBij();
-    });
   }
 
   // ---------- Testen ----------
@@ -1996,7 +1983,7 @@
   // Om de zes tot acht weken dezelfde tests (inhoud.js: bewegen.testen). De speler vult zijn
   // uitslagen in en ziet per test de laatste, zijn record en of hij vooruit is gegaan.
   // Eén regel per uitslag: { id, datum, test, kant, waarde }; kant is '' of links/rechts.
-  // Delen gaat zoals bij het logboek: alleen als de speler het zelf aanzet.
+  // Met een gedeelde opslag gaan de uitslagen mee, net als het logboek.
 
   var T = B.testen || { lijst: [] };
   var TSLEUTEL = 'teamgids.testen.v1';
@@ -2353,29 +2340,6 @@
       $('#k-testen').scrollIntoView({ behavior: rustig ? 'auto' : 'smooth', block: 'start' });
     });
 
-    $('#tst-delen').addEventListener('change', function () {
-      var aan = $('#tst-delen').checked;
-      var lijst = leesTesten();
-      if (aan && opSlot()) {
-        $('#tst-delen').checked = false;
-        meld('Vul eerst je naam en de teamcode in bij Agenda');
-        return;
-      }
-      if (aan) {
-        // Wat nog op het toestel staat wordt (opnieuw) verstuurd en hoeft dus niet meer weg.
-        var hier = lijst.map(function (r) { return r.id; });
-        testDelen.weg = testDelen.weg.filter(function (id) { return hier.indexOf(id) < 0; });
-      } else {
-        // Stoppen met delen haalt ook weg wat de begeleider al kon zien.
-        ookTestWeg(lijst);
-        bewaar(TSLEUTEL, lijst.map(function (r) { r.gedeeld = false; return r; }));
-      }
-      testDelen.aan = aan;
-      bewaar(TDSLEUTEL, testDelen);
-      tDelenFout = '';
-      tekenTstDelen();
-      werkGedeeldeTestenBij();
-    });
     window.addEventListener('online', werkGedeeldeTestenBij);
     vulTstForm();
   }
@@ -2390,10 +2354,12 @@
     meld('Uitslag verwijderd');
   }
 
-  // ---------- Testen delen met de begeleider ----------
+  // ---------- Testen naar de gedeelde opslag ----------
+  //
+  // Net als het logboek: met een gedeelde opslag gaan alle uitslagen mee.
 
   var testDelen = lees(TDSLEUTEL, null) || {};
-  testDelen = { aan: !!testDelen.aan, weg: Array.isArray(testDelen.weg) ? testDelen.weg : [] };
+  testDelen = { aan: !!ADRES, weg: Array.isArray(testDelen.weg) ? testDelen.weg : [] };
   var tDelenBezig = false, tDelenFout = '';
 
   function nogTeDelenTesten() {
@@ -2401,13 +2367,7 @@
   }
 
   function tekenTstDelen() {
-    $('#tst-deel').hidden = !ADRES;
-    if (!ADRES) return;
-    var open = nogTeDelenTesten().length;
-    $('#tst-delen').checked = testDelen.aan;
-    $('#tst-delen-stand').textContent = tDelenFout ? tDelenFout
-      : testDelen.aan ? (open ? 'Nog ' + open + (open === 1 ? ' uitslag' : ' uitslagen') + ' te versturen.' : 'De begeleider ziet je uitslagen.')
-      : testDelen.weg.length ? 'Wat je deelde wordt weggehaald.' : '';
+    zetDeelStand($('#tst-delen-stand'), 'Wat je hier invult', tDelenFout);
   }
 
   function ookTestWeg(regels) {
@@ -2557,7 +2517,7 @@
 
     var gekozen = namen.filter(function (n) { return !ovTeam || teamVanSpeler(n) === ovTeam; });
     var team = ov.bteam === '1' || ov.bteam === '2' ? ov.bteam : ovTeam;
-    // 'Team 1: 3 spelers delen ...' of, zonder team ervoor, '3 spelers delen ...'.
+    // 'Team 1: 3 spelers hebben ...' of, zonder team ervoor, '3 spelers hebben ...'.
     function welkTeam(tekst) { return team ? 'Team ' + team + ': ' + tekst : hoofdletter(tekst); }
     var vak = $('#ov-uit');
     vak.textContent = '';
@@ -2571,10 +2531,10 @@
     var vak = $('#ov-uit'), standEl = $('#ov-stand'), weken = ov.weken;
     $('#ov-noot').textContent = 'Het getal is het aantal dagen met een gelogde oefening.';
     if (!namen.length) {
-      standEl.textContent = welkTeam('nog niemand deelt een logboek of testen.');
+      standEl.textContent = welkTeam('nog niemand heeft iets gelogd of getest.');
       return;
     }
-    standEl.textContent = welkTeam((namen.length === 1 ? '1 speler deelt' : namen.length + ' spelers delen') + ' een logboek of testen.');
+    standEl.textContent = welkTeam((namen.length === 1 ? '1 speler heeft' : namen.length + ' spelers hebben') + ' iets gelogd of getest.');
 
     var kop = maak('div', { class: 'ov-rij ov-kop', 'aria-hidden': 'true' }, maak('span'));
     weken.forEach(function (ma, i) { kop.append(maak('span', { tekst: i === 3 ? 'nu' : 'wk ' + weeknr(ma) })); });
@@ -2722,10 +2682,10 @@
     var metTest = namen.filter(function (n) { return (ov.testen[n] || []).length; });
     $('#ov-noot').textContent = 'Bij de eenbenige sprong: oranje is meer dan ' + (T.verschil || 10) + ' % verschil tussen links en rechts.';
     if (!metTest.length) {
-      standEl.textContent = welkTeam('nog niemand deelt testuitslagen.');
+      standEl.textContent = welkTeam('nog niemand heeft testuitslagen.');
       return;
     }
-    standEl.textContent = welkTeam((metTest.length === 1 ? '1 speler deelt' : metTest.length + ' spelers delen') + ' testuitslagen.');
+    standEl.textContent = welkTeam((metTest.length === 1 ? '1 speler heeft' : metTest.length + ' spelers hebben') + ' testuitslagen.');
     T.lijst.forEach(function (t) {
       var rijen = metTest.map(function (n) { return { naam: n, r: testRegel(t, ov.testen[n]) }; }).filter(function (x) { return x.r; });
       if (!rijen.length) return;

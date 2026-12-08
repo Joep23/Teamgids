@@ -233,10 +233,7 @@
             <button type="button" class="knop licht" id="download">Download als CSV</button>
             <button type="button" class="knop tekst" id="wis">Alles wissen</button>
           </div>
-          <div class="log-deel" id="log-deel" hidden>
-            <label class="vink"><input type="checkbox" id="log-delen"> Deel mijn logboek met de begeleider</label>
-            <p class="klein" id="log-delen-stand" role="status"></p>
-          </div>
+          <p class="klein log-deel" id="log-delen-stand" role="status" hidden></p>
           <p class="klein" id="opslag-noot" hidden>Let op: deze browser bewaart het logboek niet. Het is weg als je de pagina sluit.</p>
         </section>
       </div>
@@ -258,10 +255,7 @@
             <div id="tst-velden"></div>
             <button type="submit" class="knop vol">Opslaan</button>
           </form>
-          <div class="log-deel" id="tst-deel" hidden>
-            <label class="vink"><input type="checkbox" id="tst-delen"> Deel mijn uitslagen met de begeleider</label>
-            <p class="klein" id="tst-delen-stand" role="status"></p>
-          </div>
+          <p class="klein log-deel" id="tst-delen-stand" role="status" hidden></p>
         </section>
       </div>
 
@@ -309,7 +303,7 @@
 
 <nav class="tabs" aria-label="Onderdelen">
   <button type="button" data-scherm="voeding">
-    <svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M7 3v7a2 2 0 0 0 2 2v9M5 3v5M9 3v5M17 3c-2 2-3 5-3 8h3v10"/></svg>
+    <svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 3v6a3.5 3.5 0 0 0 7 0V3M7.5 3v18M19 21V3c-2.6 1.6-4 4.6-4 9h4"/></svg>
     Voeding
   </button>
   <button type="button" data-scherm="bewegen">
@@ -317,7 +311,7 @@
     Bewegen
   </button>
   <button type="button" data-scherm="wedstrijd" hidden>
-    <svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M18 3v18M15 21h6M4 6h11M5 6l1.6 5h6.8L15 6"/></svg>
+    <svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M18.5 4v17M15 21h7M3.5 6a6.5 2 0 1 0 13 0a6.5 2 0 1 0-13 0M3.5 6l1 6.5M16.5 6l-1 6.5M4.5 12.5a5.5 1.8 0 0 0 11 0"/></svg>
     Wedstrijd
   </button>
 </nav>
