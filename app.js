@@ -24,7 +24,10 @@
       else if (v === true) e.setAttribute(k, '');
       else if (v !== false && v != null) e.setAttribute(k, v);
     });
-    for (var i = 2; i < arguments.length; i++) if (arguments[i] != null) e.append(arguments[i]);
+    // Een kind mag ook een rijtje zijn; null en undefined vallen weg.
+    for (var i = 2; i < arguments.length; i++) {
+      [].concat(arguments[i]).forEach(function (kind) { if (kind != null) e.append(kind); });
+    }
     return e;
   }
 
@@ -1772,28 +1775,48 @@
     tekenPerOefening(data);
   }
 
-  // Een staaf per week, van de eerste week tot nu. De band is de range; bij veel weken schuift
-  // de rij opzij en staat deze week rechts in beeld. Tik op een staaf voor de dagen van die week.
+  // Een staaf per week, van de eerste week tot nu, met links de as (dagen) en als band de range.
+  // De kleur zegt of de week in de range viel; de gekozen week (eerst deze week) krijgt een
+  // lichte kolom en zijn getal, en staat eronder uitgeschreven. Bij veel weken schuift de rij
+  // opzij en staat deze week rechts in beeld. Tik op een staaf voor een andere week.
   function tekenWeken(weken) {
     var doel = B.weekdoel;
     var top = Math.max(doel.max + 1, Math.max.apply(null, weken.map(function (w) { return w.n; })));
-    var vak = $('#v-weken'), uit = $('#v-week-uit');
+    var vak = $('#v-weken'), uit = $('#v-week-uit'), as = $('#v-as'), legenda = $('#v-legenda');
     vak.textContent = '';
+    as.textContent = '';
     var binnen = maak('div', { class: 'weken-binnen' });
+    // Hoe hoog een aantal dagen staat. Tekenvlak: 18 px boven (het getal) en 20 px onder (de maand).
+    function hoogte(v) { return 'calc(20px + (100% - 38px) * ' + (v / top) + ')'; }
+    for (var v = 0, stap = top > 4 ? 2 : 1; v <= top; v += stap) {
+      var lijn = maak('span', { class: 'wk-lijn' + (v ? '' : ' nul') });
+      lijn.style.bottom = hoogte(v);
+      binnen.append(lijn);
+      var tik = maak('span', { tekst: String(v) });
+      tik.style.bottom = hoogte(v);
+      as.append(tik);
+    }
     // De band loopt een halve dag onder het minimum tot een halve dag boven het maximum,
-    // zodat de staven die erin vallen er ook echt in eindigen. Tekenvlak: 16 px boven, 18 px onder.
+    // zodat de staven die erin vallen er ook echt in eindigen.
     var band = maak('span', { class: 'band' });
-    band.style.bottom = 'calc(18px + (100% - 34px) * ' + ((doel.min - 0.5) / top) + ')';
-    band.style.height = 'calc((100% - 34px) * ' + ((doel.max - doel.min + 1) / top) + ')';
+    band.style.bottom = hoogte(doel.min - 0.5);
+    band.style.height = 'calc((100% - 38px) * ' + ((doel.max - doel.min + 1) / top) + ')';
     binnen.append(band);
+
+    var range = doel.min === doel.max ? doel.min + (doel.min === 1 ? ' dag' : ' dagen') : doel.min + ' tot ' + doel.max + ' dagen';
+    legenda.textContent = '';
+    [['binnen', range], ['boven', 'meer'], ['onder', 'minder']].forEach(function (l) {
+      legenda.append(maak('li', null, maak('i', { class: l[0], 'aria-hidden': 'true' }), l[1]));
+    });
 
     var knoppen = [];
     function toon(i) {
       knoppen.forEach(function (k, j) { k.setAttribute('aria-pressed', String(j === i)); });
       var w = weken[i];
       var namen = Object.keys(w.dagen).sort().map(weekdag).join(', ');
-      uit.textContent = (i === weken.length - 1 ? 'Deze week' : 'Week ' + weeknr(w.ma) + ', vanaf ' + kortDatum(iso(w.ma))) + ': ' +
-        w.n + (w.n === 1 ? ' dag' : ' dagen') + (w.n ? ' (' + namen + ')' : '');
+      uit.textContent = '';
+      uit.append(maak('b', { tekst: i === weken.length - 1 ? 'Deze week' : 'Week ' + weeknr(w.ma) + ' (vanaf ' + kortDatum(iso(w.ma)) + ')' }),
+        ' ' + w.n + (w.n === 1 ? ' dag' : ' dagen') + (w.n ? ': ' + namen : ''));
     }
     var vorigeMaand = -1;
     weken.forEach(function (w, i) {
@@ -1805,7 +1828,7 @@
         'aria-label': (i === weken.length - 1 ? 'deze week' : 'week ' + weeknr(w.ma)) + ': ' + w.n + (w.n === 1 ? ' dag' : ' dagen'),
         onclick: function () { toon(i); }
       },
-        maak('span', { class: 'wk-vlak' }, w.n ? maak('b', { tekst: String(w.n) }) : null, staaf),
+        maak('span', { class: 'wk-vlak' }, maak('b', { 'aria-hidden': 'true', tekst: String(w.n) }), staaf),
         maak('small', { tekst: maand !== vorigeMaand ? MAANDEN[maand] : '' }));
       vorigeMaand = maand;
       knoppen.push(k);
@@ -2127,10 +2150,84 @@
     return 'Volgende test tussen ' + kortDatum(van) + ' en ' + kortDatum(tot) + '.';
   }
 
+  // Het voorbeeld: vijf testdagen om de zeven weken, met vooruitgang en één mindere dag.
+  // De getallen zijn verzonnen; ze worden nergens bewaard en nooit gedeeld.
+  var tVoorbeeld = false;
+  var VB_TEST = {
+    'sprint-10m': [2.02, 1.98, 1.99, 1.94, 1.91],
+    'sprong-eenbenig': { links: [142, 146, 150, 149, 155], rechts: [131, 137, 143, 146, 150] },
+    't-test': [11.1, 10.92, 10.75, 10.8, 10.58]
+  };
+
+  function voorbeeldTesten() {
+    var uit = [], nu = new Date(), aantal = 5;
+    T.lijst.forEach(function (t) {
+      kantenVan(t).forEach(function (k, kj) {
+        var vast = VB_TEST[t.id];
+        var reeks = Array.isArray(vast) ? (k ? null : vast) : vast ? vast[k] : null;
+        var f = Math.pow(10, t.decimalen || 0);
+        for (var i = 0; i < aantal; i++) {
+          var w = reeks ? reeks[i] : null;
+          if (w == null) {
+            // Een test die hierboven niet staat: elke keer ruim een procent beter, de derde keer een stapje terug.
+            var stapjes = i - (i === 2 ? 0.6 : 0) - kj * 0.5;
+            w = Math.round((t.van + (t.tot - t.van) * 0.4) * (1 + (t.beter === 'lager' ? -1 : 1) * 0.012 * stapjes) * f) / f;
+          }
+          uit.push({ id: 'voorbeeld-' + t.id + '-' + k + i, datum: iso(plus(nu, -14 - (aantal - 1 - i) * 49)), test: t.id, kant: k, waarde: w });
+        }
+      });
+    });
+    return uit;
+  }
+
+  function toonTstVoorbeeld(aan) {
+    tVoorbeeld = aan;
+    tOpen = null;
+    tekenTesten();
+    $('#k-testen').scrollIntoView({ behavior: rustig ? 'auto' : 'smooth', block: 'start' });
+  }
+
+  // Drie cijfers boven de lijst (vanaf twee testdagen): hoe vaak getest, hoeveel uitslagen
+  // beter zijn dan de eerste keer, en hoeveel records de laatste testdag opleverde.
+  // Links en rechts tellen elk als een uitslag.
+  function tekenTstCijfers(regels) {
+    var vak = $('#tst-cijfers');
+    var per = {};
+    regels.forEach(function (r) { per[r.datum] = true; });
+    var datums = Object.keys(per).sort();
+    vak.textContent = '';
+    vak.hidden = datums.length < 2;
+    if (datums.length < 2) return;
+    var laatsteDag = datums[datums.length - 1];
+    var reeksen = 0, beter = 0, records = 0;
+    T.lijst.forEach(function (t) {
+      kantenVan(t).forEach(function (k) {
+        var rs = reeksVan(regels, t, k);
+        if (rs.length < 2) return;
+        var nu = rs[rs.length - 1];
+        reeksen++;
+        if (isBeter(t, nu.waarde, rs[0].waarde)) beter++;
+        if (nu.datum === laatsteDag && isBeter(t, nu.waarde, recordVan(t, rs.slice(0, -1)).waarde)) records++;
+      });
+    });
+    [[String(datums.length), '', 'testdagen', ''],
+      [reeksen ? String(beter) : '–', reeksen ? ' van ' + reeksen : '', 'beter dan de eerste keer', ''],
+      [String(records), '', records === 1 ? 'record' : 'records', 'op ' + kortDatum(laatsteDag)]].forEach(function (c) {
+      vak.append(maak('div', { class: 'cijfer' },
+        maak('b', null, c[0], c[1] ? maak('span', { class: 'van', tekst: c[1] }) : null),
+        maak('small', { tekst: c[2] }),
+        c[3] ? maak('small', { class: 'wanneer', tekst: c[3] }) : null));
+    });
+  }
+
   function tekenTesten() {
-    var regels = leesTesten();
-    $('#tst-volgende').textContent = volgendeTekst(regels);
+    var echte = leesTesten();
+    if (echte.length) tVoorbeeld = false;
+    var regels = tVoorbeeld ? voorbeeldTesten() : echte;
+    $('#tst-volgende').textContent = volgendeTekst(echte);
+    $('#tst-voorbeeld').hidden = !tVoorbeeld;
     $('#tst-leeg').hidden = regels.length > 0;
+    tekenTstCijfers(regels);
     var ul = $('#tst-lijst');
     ul.textContent = '';
     var openDetail = null, openTest = null;
@@ -2162,19 +2259,30 @@
           onder = maak('small', { class: v.soort ? 'tst-' + v.soort : null, tekst: v.tekst });
         }
       }
-      // Het lijntje (alleen bij één kant). Bij een tijd omgedraaid, zodat beter omhoog gaat.
-      var lijntje = t.kanten ? null : sparklijn(reeksen[0].slice(-8).map(function (r) { return t.beter === 'lager' ? -r.waarde : r.waarde; }));
+      // Het lijntje: per kant een lijn over de laatste acht testdagen. Bij een tijd omgedraaid,
+      // zodat beter omhoog gaat.
+      var lijntje = sparklijn(kanten.map(function (k) {
+        return dagen.slice(-8).map(function (d) {
+          var r = d[k || 'een'];
+          return r ? (t.beter === 'lager' ? -r.waarde : r.waarde) : null;
+        });
+      }));
 
       var detail = maak('div', { class: 'v-detail', id: id, hidden: !open });
       var knop = maak('button', {
-        type: 'button', class: 'v-rij' + (t.kanten ? ' tst-twee' : ''), 'aria-expanded': String(open), 'aria-controls': id,
+        type: 'button', class: 'v-rij', 'aria-expanded': String(open), 'aria-controls': id,
         onclick: function () { tOpen = open ? null : t.id; tekenTesten(); }
       },
         maak('span', { class: 'v-naam' },
           maak('b', { tekst: t.naam }),
-          maak('small', { tekst: dagen.length + (dagen.length === 1 ? ' test' : ' testen') + ' · laatst ' + kortDatum(laatste.datum) })),
+          maak('small', { tekst: dagen.length + '× getest · ' + kortDatum(laatste.datum) })),
         lijntje,
-        maak('span', { class: 'v-waarde' }, maak('b', { tekst: dagUitslag(t, laatste, kanten) }), onder),
+        // Links en rechts onder elkaar: naast elkaar past het niet naast de naam.
+        maak('span', { class: 'v-waarde' },
+          t.kanten
+            ? kanten.map(function (k) { return laatste[k] ? maak('b', { tekst: kantKort(k) + ' ' + tstTekst(t, laatste[k].waarde) }) : null; })
+            : maak('b', { tekst: dagUitslag(t, laatste, kanten) }),
+          onder),
         maak('span', { class: 'pijl', 'aria-hidden': 'true' }));
       ul.append(maak('li', { class: 'v-oef' + (open ? ' open' : '') }, knop, detail));
       if (open) { openDetail = detail; openTest = { t: t, kanten: kanten, reeksen: reeksen, dagen: dagen }; }
@@ -2187,11 +2295,34 @@
   // De open test: record per kant, de grafiek en alle testdagen.
   function tekenTestDetail(vak, o) {
     var t = o.t;
-    var records = o.kanten.map(function (k, j) {
-      var rec = recordVan(t, o.reeksen[j]);
-      return rec ? (k ? hoofdletter(k) + ': ' : '') + tstTekst(t, rec.waarde) + ' (' + kortDatum(rec.datum) + ')' : null;
+    var meer = o.dagen.length > 1;
+    // Per kant de eerste uitslag, de laatste en het record.
+    var stand = o.kanten.map(function (k, j) {
+      var rs = o.reeksen[j];
+      return rs.length ? { kant: k, eerste: rs[0], nu: rs[rs.length - 1], record: recordVan(t, rs) } : null;
     }).filter(Boolean);
-    vak.append(maak('p', { class: 'tst-rec' }, maak('b', { tekst: 'Record' }), ' ' + records.join(' · ')));
+
+    if (meer) {
+      // Staat het record op de laatste testdag, dan kleurt die tegel.
+      var recordNu = stand.every(function (s) { return s.record === s.nu && s.nu !== s.eerste; });
+      var recDatums = stand.map(function (s) { return s.record.datum; });
+      var tegels = maak('div', { class: 'cijfers tst-stand' });
+      [['Eerste', 'eerste', o.dagen[0].datum, ''],
+        ['Nu', 'nu', o.dagen[o.dagen.length - 1].datum, ''],
+        ['Record', 'record', recDatums.every(function (d) { return d === recDatums[0]; }) ? recDatums[0] : '', recordNu ? ' top' : '']].forEach(function (c) {
+        var tegel = maak('div', { class: 'cijfer' + c[3] });
+        stand.forEach(function (s) {
+          tegel.append(maak('b', { class: s.kant ? 'per-kant' : null, tekst: (s.kant ? kantKort(s.kant) + ' ' : '') + tstTekst(t, s[c[1]].waarde) }));
+        });
+        tegel.append(maak('small', { tekst: c[0] }), c[2] ? maak('small', { class: 'wanneer', tekst: kortDatum(c[2]) }) : null);
+        tegels.append(tegel);
+      });
+      vak.append(tegels);
+      // In woorden: 'Sinds je eerste test: links 9 cm verder, rechts 11 cm verder.'
+      vak.append(maak('p', { class: 'tst-rec', tekst: 'Sinds je eerste test: ' + stand.map(function (s) {
+        return (s.kant ? s.kant + ' ' : '') + verschilTekst(t, s.nu.waarde, s.eerste.waarde).tekst;
+      }).join(', ') + '.' }));
+    }
 
     var uit = maak('p', { class: 'vorige' });
     var tekening = testGrafiek(t, o.reeksen, o.kanten, uit, vak.clientWidth);
@@ -2203,9 +2334,10 @@
       if (t.kanten && d.links && d.rechts) hoe += ' · verschil ' + kantVerschil(t, d.links.waarde, d.rechts.waarde) + ' %';
       else if (!t.kanten && alle[i + 1]) hoe += ' · ' + verschilTekst(t, d.een.waarde, alle[i + 1].een.waarde).tekst;
       vak.append(maak('div', { class: 'logregel' },
-        maak('span', { class: 'wat', tekst: dagTekst(d.datum) }),
+        maak('span', { class: 'wat' }, dagTekst(d.datum),
+          meer && stand.some(function (s) { return s.record.datum === d.datum; }) ? maak('span', { class: 'tst-record', tekst: 'record' }) : null),
         maak('span', { class: 'hoe', tekst: hoe }),
-        maak('button', { type: 'button', class: 'weg', 'aria-label': t.naam + ' van ' + dagTekst(d.datum) + ' verwijderen', tekst: '×',
+        tVoorbeeld ? null : maak('button', { type: 'button', class: 'weg', 'aria-label': t.naam + ' van ' + dagTekst(d.datum) + ' verwijderen', tekst: '×',
           onclick: function () { verwijderUitslag(t.id, d.datum); } })));
     });
   }
@@ -2233,7 +2365,12 @@
     var alle = [];
     reeksen.forEach(function (rs) { rs.forEach(function (r) { alle.push(r.waarde); }); });
     var W = Math.max(240, Math.round(breedte || 300)), H = 150;
-    var L = 40, R = 66, Tp = 12, O = 24;
+    // Rechts precies genoeg ruimte voor het langste eindlabel ('1,91' of 'L 155').
+    var langste = 0;
+    reeksen.forEach(function (rs, j) {
+      if (rs.length) langste = Math.max(langste, ((kanten[j] ? kantKort(kanten[j]) + ' ' : '') + tstGetal(t, rs[rs.length - 1].waarde)).length);
+    });
+    var L = 40, R = 16 + Math.round(langste * 7.5), Tp = 12, O = 24;
     var s = tstSchaal(Math.min.apply(null, alle), Math.max.apply(null, alle));
     var omgekeerd = t.beter === 'lager';
     var t0 = vanIso(dagen[0].datum).getTime(), t1 = vanIso(dagen[n - 1].datum).getTime();
@@ -2262,12 +2399,19 @@
     tekening.append(richel);
 
     // Per kant een lijn met stippen; het eindlabel rechts, uit elkaar als ze te dicht bij elkaar komen.
+    // Bij één lijn een licht vlak eronder, zodat je de richting in één oogopslag ziet.
     var stippen = [], eindY = [];
+    var metLijn = reeksen.filter(function (rs) { return rs.length > 1; });
+    var bodem = Tp + (H - Tp - O);
     reeksen.forEach(function (rs, j) {
       if (!rs.length) return;
       var klas = kanten[j] === 'rechts' ? ' tst-r' : '';
       if (rs.length > 1) {
-        tekening.append(svg('polyline', { points: rs.map(function (r) { return x(r.datum) + ',' + y(r.waarde); }).join(' '), class: 'lijn' + klas }));
+        var baan = rs.map(function (r) { return x(r.datum) + ',' + y(r.waarde); }).join(' ');
+        if (metLijn.length === 1) {
+          tekening.append(svg('polygon', { points: x(rs[0].datum) + ',' + bodem + ' ' + baan + ' ' + x(rs[rs.length - 1].datum) + ',' + bodem, class: 'vulling' }));
+        }
+        tekening.append(svg('polyline', { points: baan, class: 'lijn' + klas }));
       }
       rs.forEach(function (r) {
         var c = svg('circle', { cx: x(r.datum), cy: y(r.waarde), r: 4, class: 'stip' + klas });
@@ -2313,8 +2457,9 @@
       if (ev.key === 'ArrowRight' && gekozen < n - 1) { ev.preventDefault(); toon(gekozen + 1); }
     });
 
-    var titel = maak('p', { class: 'verloop-titel' }, 'Per testdag, in ' + t.eenheid + (omgekeerd ? ' (' + t.woorden[0] + ' staat hoger)' : ''));
-    if (t.kanten) titel.append(maak('span', { class: 'tst-leg' }, 'links'), maak('span', { class: 'tst-leg tst-r' }, 'rechts'));
+    var titel = maak('p', { class: 'verloop-titel' },
+      maak('span', { tekst: 'Per testdag, in ' + t.eenheid + (omgekeerd ? ' (' + t.woorden[0] + ' staat hoger)' : '') }),
+      t.kanten ? maak('span', { class: 'tst-legenda' }, maak('span', { class: 'tst-leg' }, 'links'), maak('span', { class: 'tst-leg tst-r' }, 'rechts')) : null);
     var deel = doc.createDocumentFragment();
     deel.append(titel, tekening);
     return deel;
@@ -2414,6 +2559,8 @@
     });
 
     window.addEventListener('online', werkGedeeldeTestenBij);
+    $('#tst-toon-voorbeeld').addEventListener('click', function () { toonTstVoorbeeld(true); });
+    $('#tst-sluit-voorbeeld').addEventListener('click', function () { toonTstVoorbeeld(false); });
     vulTstForm();
   }
 
@@ -3048,7 +3195,9 @@
 
     var richel = svg('line', { y1: T - 4, y2: H - O, class: 'richel', visibility: 'hidden' });
     tekening.append(richel);
-    tekening.append(svg('polyline', { points: waarden.map(function (w, i) { return x(i) + ',' + y(w); }).join(' '), class: 'lijn' }));
+    var baan = waarden.map(function (w, i) { return x(i) + ',' + y(w); }).join(' ');
+    tekening.append(svg('polygon', { points: x(0) + ',' + y(s.van) + ' ' + baan + ' ' + x(n - 1) + ',' + y(s.van), class: 'vulling' }));
+    tekening.append(svg('polyline', { points: baan, class: 'lijn' }));
     var stippen = waarden.map(function (w, i) {
       var c = svg('circle', { cx: x(i), cy: y(w), r: 4, class: 'stip' });
       tekening.append(c);
@@ -3084,8 +3233,19 @@
     });
 
     var deel = doc.createDocumentFragment();
-    deel.append(maak('p', { class: 'verloop-titel', tekst: titel }), tekening);
+    deel.append(maak('p', { class: 'verloop-titel' }, maak('span', { tekst: titel }),
+      groeiLabel(waarden[n - 1] - waarden[0], function (d) { return komma(Math.round(d * 100) / 100) + ' ' + eenheid; }, true, eerste.datum)), tekening);
     return deel;
+  }
+
+  // Rechts boven een grafiek: het verschil met de eerste keer, bijvoorbeeld '▲ 12,5 kg sinds 28 sep'.
+  // Het pijltje wijst omhoog als het getal groter is; de kleur zegt of dat vooruitgang is.
+  function groeiLabel(d, tekstVan, meerIsBeter, sinds) {
+    var klein = Math.abs(d) < 1e-9;
+    var beter = meerIsBeter ? d > 0 : d < 0;
+    return maak('span', { class: 'groei' },
+      klein ? null : maak('i', { class: beter ? 'beter' : 'minder', 'aria-hidden': 'true', tekst: d > 0 ? '▲' : '▼' }),
+      (klein ? 'gelijk' : tekstVan(Math.abs(d))) + ' sinds ' + kortDatum(sinds));
   }
 
   // De grafiek onder de open oefening van de krachttraining.
@@ -3099,15 +3259,27 @@
     if (deel) vak.append(deel);
   }
 
-  // Het verloop in het klein, voor de lijst per oefening: de laatste keer is een stip.
+  // Het verloop in het klein, voor de lijsten per oefening en per test: de laatste keer is een stip.
+  // Eén rij getallen, of (bij links en rechts) twee even lange rijen op dezelfde schaal; een
+  // ontbrekende uitslag is null.
   function sparklijn(waarden) {
-    var W = 64, H = 26, n = waarden.length;
-    var min = Math.min.apply(null, waarden), max = Math.max.apply(null, waarden);
+    var reeksen = Array.isArray(waarden[0]) ? waarden : [waarden];
+    var W = 64, H = 26, n = reeksen[0].length;
+    var alle = [];
+    reeksen.forEach(function (rs) { rs.forEach(function (w) { if (w != null) alle.push(w); }); });
+    var min = Math.min.apply(null, alle), max = Math.max.apply(null, alle);
     function x(i) { return n === 1 ? W - 4 : 4 + i * (W - 8) / (n - 1); }
-    function y(v) { return max === min ? H / 2 : 4 + (max - v) / (max - min) * (H - 8); }
+    function y(w) { return max === min ? H / 2 : 4 + (max - w) / (max - min) * (H - 8); }
     var e = svg('svg', { width: W, height: H, viewBox: '0 0 ' + W + ' ' + H, class: 'spark', 'aria-hidden': 'true' });
-    if (n > 1) e.append(svg('polyline', { points: waarden.map(function (v, i) { return x(i) + ',' + y(v); }).join(' '), class: 'lijn' }));
-    e.append(svg('circle', { cx: x(n - 1), cy: y(waarden[n - 1]), r: 3, class: 'stip' }));
+    reeksen.forEach(function (rs, j) {
+      var punten = [];
+      rs.forEach(function (w, i) { if (w != null) punten.push([x(i), y(w)]); });
+      if (!punten.length) return;
+      var klas = j ? ' tst-r' : '';
+      if (punten.length > 1) e.append(svg('polyline', { points: punten.map(function (p) { return p.join(','); }).join(' '), class: 'lijn' + klas }));
+      var eind = punten[punten.length - 1];
+      e.append(svg('circle', { cx: eind[0], cy: eind[1], r: 3, class: 'stip' + klas }));
+    });
     return e;
   }
 
@@ -3264,6 +3436,7 @@
     });
 
     $('#v-toon-voorbeeld').addEventListener('click', function () { toonVoorbeeld(true); });
+    $('#v-naar-training').addEventListener('click', function () { toonDeel('training'); window.scrollTo(0, 0); });
     $('#v-sluit-voorbeeld').addEventListener('click', function () { toonVoorbeeld(false); });
 
     $('#wis').addEventListener('click', function () {

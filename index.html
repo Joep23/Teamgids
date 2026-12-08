@@ -244,14 +244,21 @@
             <button type="button" class="link" id="v-sluit-voorbeeld">Sluiten</button>
           </div>
           <div class="v-leeg" id="v-leeg">
-            <p class="leeg">Nog niets gelogd.</p>
-            <button type="button" class="knop licht smal" id="v-toon-voorbeeld">Bekijk een voorbeeld</button>
+            <p class="leeg">Nog niets gelogd. Je logt bij Training, onder de oefening die je doet.</p>
+            <div class="v-leeg-knoppen">
+              <button type="button" class="knop smal" id="v-naar-training">Naar Training</button>
+              <button type="button" class="knop licht smal" id="v-toon-voorbeeld">Bekijk een voorbeeld</button>
+            </div>
           </div>
           <div id="v-inhoud" hidden>
             <div class="cijfers" id="v-cijfers"></div>
-            <h3 class="dagkop">Per week</h3>
-            <div class="weken" id="v-weken"></div>
-            <p class="vorige" id="v-week-uit"></p>
+            <h3 class="dagkop">Dagen per week</h3>
+            <ul class="wk-legenda" id="v-legenda"></ul>
+            <div class="wkgraf">
+              <div class="wk-as" id="v-as" aria-hidden="true"></div>
+              <div class="weken" id="v-weken"></div>
+            </div>
+            <p class="wk-uit" id="v-week-uit" role="status"></p>
             <h3 class="dagkop">Per oefening</h3>
             <div class="dagkeus" id="v-dagen" role="group" aria-label="Welke dag"></div>
             <ul class="v-lijst" id="v-oef"></ul>
@@ -270,7 +277,17 @@
         <section class="paneel" aria-labelledby="k-testen">
           <h2 id="k-testen">Jouw testen</h2>
           <p class="v-sinds" id="tst-volgende"></p>
-          <p class="leeg" id="tst-leeg">Nog geen uitslagen.</p>
+          <div class="voorbeeldbalk" id="tst-voorbeeld" hidden>
+            <span>Voorbeeld met verzonnen getallen</span>
+            <button type="button" class="link" id="tst-sluit-voorbeeld">Sluiten</button>
+          </div>
+          <div class="v-leeg" id="tst-leeg">
+            <p class="leeg">Nog geen uitslagen. Vul hieronder je eerste testdag in.</p>
+            <div class="v-leeg-knoppen">
+              <button type="button" class="knop licht smal" id="tst-toon-voorbeeld">Bekijk een voorbeeld</button>
+            </div>
+          </div>
+          <div class="cijfers" id="tst-cijfers" hidden></div>
           <ul class="v-lijst" id="tst-lijst"></ul>
         </section>
 
