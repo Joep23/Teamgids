@@ -1,12 +1,15 @@
 // Teamgids: de wedstrijdanalyse van de livestream, in de kleuren van de app.
-// De cijfers staan in wedstrijden.js. Dat bestand maakt scripts\teamgids_export.py in korfbal-analyse,
-// met dezelfde berekening als de wedstrijdposter: de app en de poster zeggen dus hetzelfde.
+// De cijfers maakt scripts\teamgids_export.py in korfbal-analyse, met dezelfde berekening als de
+// wedstrijdposter: de app en de poster zeggen dus hetzelfde. Ze komen uit de gedeelde opslag
+// (tabblad Wedstrijden van het Sheet; app.js haalt ze op en geeft ze hier door met zet) en, als
+// daar voor dit team niets staat, uit wedstrijden.js.
 // Dit bestand tekent alleen. De teksten staan in inhoud.js onder 'wedstrijd'.
 
 (function () {
   'use strict';
 
-  var LIJST = window.WEDSTRIJDEN || [];
+  var VAST = (window.WEDSTRIJDEN || []).filter(bruikbaar);   // uit wedstrijden.js
+  var LIJST = VAST;
   var T = (window.INHOUD && window.INHOUD.wedstrijd) || {};
   var doc = document;
   var NS = 'http://www.w3.org/2000/svg';
@@ -35,6 +38,18 @@
     Object.keys(eig || {}).forEach(function (k) { if (eig[k] != null) e.setAttribute(k, eig[k]); });
     if (tekst != null) e.textContent = tekst;
     return e;
+  }
+
+  // Of een wedstrijd alles heeft wat hier getekend wordt. Een uitslag uit de opslag kan van een
+  // oudere versie van de analyse zijn; die mag de pagina niet laten vastlopen.
+  function bruikbaar(x) {
+    function lijst(v) { return Array.isArray(v); }
+    try {
+      return !!x && typeof x.id === 'string' && lijst(x.teams) && x.teams.length === 2 && x.teams.indexOf(x.focus) >= 0 &&
+        lijst(x.tegels) && lijst(x.doelpunten) && lijst(x.beginEind) && !!x.veld && lijst(x.veld.ringen) &&
+        !!x.soorten && lijst(x.soorten.rijen) && !!x.soorten.stip &&
+        x.teams.every(function (t) { var s = x.schoten && x.schoten[t]; return !!s && lijst(s.stippen) && lijst(s.afstand); });
+    } catch (e) { return false; }
   }
 
   function lees() {
@@ -79,9 +94,11 @@
     var vak = $('#wd-keus');
     vak.textContent = '';
     vak.hidden = LIJST.length < 2;
+    // Een begeleider van beide teams ziet de wedstrijden van beide: dan staat het team erbij.
+    var gemengd = LIJST.some(function (x) { return x.team !== LIJST[0].team; });
     LIJST.forEach(function (x) {
       var tegen = x.teams.filter(function (t) { return t !== x.focus; })[0];
-      var datum = kortDatum(x.datum);
+      var datum = [kortDatum(x.datum), gemengd && x.team ? 'team ' + x.team : ''].filter(Boolean).join(' · ');
       vak.append(maak('button', {
         type: 'button', class: 'wd-chip', 'aria-pressed': String(x === w),
         onclick: function () { kies(x.id); }
@@ -619,10 +636,16 @@
     DELEN.forEach(function (d) { var v = $('#wd-deel-' + d); v.hidden = d !== deel; v.textContent = ''; });
     doc.querySelectorAll('#wd-wissel button').forEach(function (k) { k.setAttribute('aria-pressed', String(k.dataset.wdeel === deel)); });
     var vak = $('#wd-deel-' + deel);
-    if (deel === 'overzicht') tekenOverzicht(vak);
-    else if (deel === 'schoten') tekenSchoten(vak);
-    else tekenVolhouden(vak);
-    vak.append(lezen());
+    try {
+      if (deel === 'overzicht') tekenOverzicht(vak);
+      else if (deel === 'schoten') tekenSchoten(vak);
+      else tekenVolhouden(vak);
+      vak.append(lezen());
+    } catch (e) {
+      // Een uitslag waar iets aan ontbreekt: liever een regel tekst dan een half scherm.
+      vak.textContent = '';
+      vak.append(maak('section', { class: 'paneel' }, maak('p', { class: 'wd-noot', tekst: T.kapot || 'Dit deel van de wedstrijd kan niet worden getoond.' })));
+    }
   }
 
   function kies(id) {
@@ -666,6 +689,12 @@
 
   window.TeamgidsWedstrijd = {
     heeft: function () { return LIJST.length > 0; },
+    // De wedstrijden uit de gedeelde opslag (app.js); zonder bruikbare wedstrijd die uit wedstrijden.js.
+    zet: function (lijst) {
+      var goed = (lijst || []).filter(bruikbaar);
+      LIJST = goed.length ? goed : VAST;
+      if (gebouwd && LIJST.length && !$('#wedstrijd').hidden) kies(w ? w.id : staat.id);
+    },
     // Wordt aangeroepen als het scherm in beeld komt (app.js, toon).
     toon: function () {
       if (!LIJST.length) return;

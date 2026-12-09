@@ -94,14 +94,20 @@
   // ---------- Schermen ----------
 
   var schermen = { voeding: $('#voeding'), bewegen: $('#bewegen') };
-  // De wedstrijdanalyse (wedstrijd.js) krijgt alleen een knop als er een wedstrijd in wedstrijden.js staat.
+  // De wedstrijdanalyse (wedstrijd.js) krijgt alleen een knop als er een wedstrijd is: uit de
+  // gedeelde opslag (zie 'Wedstrijden uit de opslag' verderop) of anders uit wedstrijden.js.
   var WEDSTRIJD = window.TeamgidsWedstrijd;
-  if (WEDSTRIJD && WEDSTRIJD.heeft()) {
-    schermen.wedstrijd = $('#wedstrijd');
-    $('.tabs [data-scherm="wedstrijd"]').hidden = false;
-    $('.tabs').classList.add('drie');
-  }
   var tabs = doc.querySelectorAll('.tabs button');
+  function zetWedstrijdKnop() {
+    var aan = !!(WEDSTRIJD && WEDSTRIJD.heeft());
+    var open = !$('#wedstrijd').hidden;
+    if (aan) schermen.wedstrijd = $('#wedstrijd');
+    else delete schermen.wedstrijd;
+    $('.tabs [data-scherm="wedstrijd"]').hidden = !aan;
+    $('.tabs').classList.toggle('drie', aan);
+    if (!aan && open) { $('#wedstrijd').hidden = true; toon('voeding'); }
+  }
+  zetWedstrijdKnop();
 
   function toon(naam, naarBoven) {
     if (!Object.prototype.hasOwnProperty.call(schermen, naam)) naam = 'voeding';
@@ -112,9 +118,9 @@
     });
     if (location.hash !== '#' + naam) history.replaceState(null, '', '#' + naam);
     if (naarBoven !== false) window.scrollTo(0, 0);
-    if (naam === 'voeding') toonVDeel(vdeel);
+    if (naam === 'voeding') { toonVDeel(vdeel); haalTeksten(); }
     else if (naam === 'bewegen') toonDeel(deel);
-    else WEDSTRIJD.toon();
+    else { WEDSTRIJD.toon(); haalWedstrijden(); }
   }
 
   tabs.forEach(function (t) { t.addEventListener('click', function () { toon(t.dataset.scherm); }); });
@@ -123,6 +129,43 @@
   // ---------- Voeding: het schema ----------
 
   var V = INHOUD.voeding;
+
+  // Wat een begeleider aan de voedingsgids heeft veranderd (Bewegen > Team > Beheer): een andere
+  // tekst bij een moment (soort 'stap', id 'stap/<dag>/<moment>/<veld>') of een eigen tekstvak bij
+  // een dag (soort 'vak'). Het komt uit de gedeelde opslag; hier staat de laatst opgehaalde kopie.
+  var TXSLEUTEL = 'teamgids.teksten.v1';
+  var teksten = lees(TXSLEUTEL, []);
+  if (!Array.isArray(teksten)) teksten = [];
+  var txGehaald = 0;
+
+  function aangepast(takId, stapId, veld) {
+    var id = 'stap/' + takId + '/' + stapId + '/' + veld;
+    var t = teksten.filter(function (x) { return x.soort === 'stap' && x.id === id; })[0];
+    return t && t.tekst ? t.tekst : '';
+  }
+  function stapTekst(takId, stap, veld) { return aangepast(takId, stap.id, veld) || stap[veld]; }
+  function tekstvakken(takId) {
+    return teksten.filter(function (x) { return x.soort === 'vak' && x.tekst && (x.plek === 'alle' || x.plek === takId); });
+  }
+  // De dagtypen, met het schema achter een vinkje erbij (rustdag met sportschool).
+  function alleTakken() {
+    var uit = [];
+    V.takken.forEach(function (t) { uit.push(t); if (t.ook && t.ook.tak) uit.push(t.ook.tak); });
+    return uit;
+  }
+  // Nieuwe teksten uit de opslag: bewaren en, als er iets veranderd is, het schema opnieuw tekenen.
+  function zetTeksten(lijst) {
+    if (!Array.isArray(lijst) || JSON.stringify(lijst) === JSON.stringify(teksten)) return;
+    teksten = lijst;
+    bewaar(TXSLEUTEL, teksten);
+    if (basisTak) kiesTak(basisTak.id, false);
+  }
+  function haalTeksten() {
+    if (!ADRES || opSlot() || Date.now() - txGehaald < 10 * 60000) return;
+    txGehaald = Date.now();
+    vraag({ soort: 'teksten' }).then(function (a) { zetTeksten(a.teksten); })
+      .catch(function () { /* geen bereik of een oudere opslag: de teksten uit de app blijven staan */ });
+  }
   var VSLEUTEL = 'teamgids.voeding.v1';
   var vstaat = lees(VSLEUTEL, {});
   if (typeof vstaat.gewicht !== 'number') vstaat.gewicht = V.gewicht.standaard;
@@ -543,18 +586,20 @@
   }
 
   function bouwStation(stap, i) {
-    var basis = 's-' + tak.id + '-' + stap.id;
+    var takId = tak.id;
+    var basis = 's-' + takId + '-' + stap.id;
     var knoop = maak('span', { class: 'knoop', 'aria-hidden': 'true', tekst: String(i + 1) });
     var klokEl = maak('p', { class: 'klok' });
     var danEl = maak('p', { class: 'dan-tekst' });
     var verversers = [];
 
     var kaart = maak('div', { class: 'kaart' },
-      maak('div', { class: 'regel' }, maak('span', { class: 'label als', tekst: 'als' }), maak('p', { tekst: stap.als })),
+      maak('div', { class: 'regel' }, maak('span', { class: 'label als', tekst: 'als' }), maak('p', { tekst: stapTekst(takId, stap, 'als') })),
       maak('div', { class: 'regel' }, maak('span', { class: 'label dan', tekst: 'dan' }), danEl));
 
     var vragen = [];
-    if (stap.waarom) vragen.push({ label: 'Waarom?', id: basis + '-w', inhoud: maak('p', { class: 'tip', tekst: stap.waarom }) });
+    var waarom = stapTekst(takId, stap, 'waarom');
+    if (waarom) vragen.push({ label: 'Waarom?', id: basis + '-w', inhoud: maak('p', { class: 'tip', tekst: waarom }) });
     if (stap.doel && stap.producten) {
       var b = bouwer(stap);
       verversers.push(b.ververs);
@@ -573,7 +618,7 @@
       var tijd = vensterTekst(stap);
       klokEl.textContent = tijd;
       klokEl.hidden = !tijd;
-      var delen = stap.dan.split('{doel}');
+      var delen = stapTekst(takId, stap, 'dan').split('{doel}');
       danEl.textContent = '';
       danEl.append(delen[0]);
       if (delen.length > 1 && stap.doel) danEl.append(maak('b', { class: 'hoeveel', tekst: doelTekst(stap.doel) }), delen[1]);
@@ -625,6 +670,9 @@
       kop.append(maak('div', { class: 'dagtotaal' }, maak('p', { class: 'dagtotaal-kop', tekst: 'Over de hele dag' }), dagdoelEl));
     }
     tekenDagdoel();
+    tekstvakken(tak.id).forEach(function (t) {
+      kop.append(maak('div', { class: 'eigen-vak' }, t.titel ? maak('b', { tekst: t.titel }) : null, maak('p', { tekst: t.tekst })));
+    });
   }
 
   function ververs() {
@@ -1134,8 +1182,22 @@
           ik.bteam = a.bteam;
           bewaar(WSLEUTEL, ik);
         }
+        // Een begeleider heeft deze naam hersteld (een tikfout, of twee namen voor één speler):
+        // de telefoon gaat verder onder de goede naam.
+        if (a.naam && ik && ik.naam && a.naam !== ik.naam && (bericht.naam == null || bericht.naam === ik.naam)) {
+          ik.naam = a.naam;
+          bewaar(WSLEUTEL, ik);
+          naamHersteld();
+        }
         return a;
       });
+  }
+
+  function naamHersteld() {
+    eigenGehaald = 0;   // het schema hoort bij een naam
+    tekenIkKnoppen();
+    // Even later, zodat de melding van wat de speler net deed eerst te lezen is.
+    setTimeout(function () { if (ik) meld('Je staat nu als ' + ik.naam + ' in de lijst'); }, 2600);
   }
 
   function foutTekst(f) {
@@ -1158,6 +1220,56 @@
   function opSlot() { return !!ADRES && !(ik && ik.naam && ik.code); }
   function magOverzicht() { return !!(ADRES && ik && ik.naam && ik.code && ik.begeleider && ik.bcode); }
 
+  // ---------- Wedstrijden uit de opslag ----------
+  //
+  // De uitslag van een wedstrijdanalyse staat in het tabblad Wedstrijden van het Sheet
+  // (scripts\teamgids_export.py --stuur in korfbal-analyse zet hem daar neer). De app bewaart
+  // een kopie op het toestel en vraagt alleen op wat nieuw of veranderd is. Staat er voor dit
+  // team niets in de opslag, dan toont wedstrijd.js de wedstrijden uit wedstrijden.js.
+
+  var WDSLEUTEL = 'teamgids.wedstrijden.v1';
+  var wdGehaald = 0;
+
+  // De kopie op het toestel hoort bij een naam en een teamcode: [{ sleutel, versie, w }].
+  function wdKopie() {
+    var k = lees(WDSLEUTEL, null);
+    return k && k.wie === wieNu() && Array.isArray(k.lijst) ? k.lijst : [];
+  }
+
+  function toonWedstrijden() {
+    if (!WEDSTRIJD) return;
+    WEDSTRIJD.zet(wdKopie().map(function (x) { return x.w; }));
+    zetWedstrijdKnop();
+  }
+
+  // Hoogstens eens per vijf minuten; een opslag van voor de wedstrijden kent de vraag niet
+  // en dan blijft staan wat er stond.
+  function haalWedstrijden() {
+    if (!WEDSTRIJD || !ADRES || opSlot() || Date.now() - wdGehaald < 5 * 60000) return;
+    wdGehaald = Date.now();
+    var wie = wieNu(), oud = wdKopie(), heb = {};
+    oud.forEach(function (x) { heb[x.sleutel] = x.versie; });
+    vraag({ soort: 'wedstrijden', heb: heb }).then(function (a) {
+      var uit = a.wedstrijden;
+      if (!uit || !Array.isArray(uit.lijst) || wie !== wieNu()) return;
+      var nieuw = {};
+      (uit.nieuw || []).forEach(function (x) { nieuw[x.sleutel] = x.gegevens; });
+      var lijst = [];
+      uit.lijst.forEach(function (x) {
+        var had = oud.filter(function (o) { return o.sleutel === x.sleutel && o.versie === x.versie; })[0];
+        var w = nieuw[x.sleutel] || (had && had.w);
+        if (!w) return;
+        w.team = x.team;
+        lijst.push({ sleutel: x.sleutel, versie: x.versie, w: w });
+      });
+      // Alleen opnieuw tekenen als er iets veranderd is: wie zit te lezen, blijft waar hij was.
+      function merk(l) { return l.map(function (x) { return x.sleutel + '@' + x.versie; }).join(); }
+      if (merk(lijst) === merk(oud)) return;
+      bewaar(WDSLEUTEL, { wie: wie, lijst: lijst });
+      toonWedstrijden();
+    }).catch(function () { /* geen bereik of een oudere opslag */ });
+  }
+
   function toonDeel(naam) {
     if (naam === 'overzicht' && !magOverzicht()) naam = 'agenda';
     deel = naam;
@@ -1169,7 +1281,7 @@
     });
     $('#b-wissel').classList.toggle('vijf', magOverzicht());
     if (naam === 'agenda') tekenAgenda();
-    else if (naam === 'training' || naam === 'voortgang') tekenLogboek();
+    else if (naam === 'training' || naam === 'voortgang') { tekenLogboek(); haalEigenSchema(); }
     else if (naam === 'testen') { tekenTesten(); werkGedeeldeTestenBij(); }
     else tekenOverzicht();
   }
@@ -1191,6 +1303,8 @@
       stand.sessies.push(actie.sessie);
     } else if (actie.soort === 'weg') {
       stand.sessies = stand.sessies.filter(function (s) { return s.id !== actie.id; });
+    } else if (actie.soort === 'moment-noot') {
+      stand.sessies.forEach(function (s) { if (s.id === actie.id) s.opmerking = actie.opmerking; });
     } else if (actie.soort === 'reactie') {
       stand.sessies.forEach(function (s) {
         if (s.id !== actie.id) return;
@@ -1203,7 +1317,9 @@
 
   // De laatst opgehaalde agenda blijft op het toestel staan, voor als er even geen bereik is.
   function onthoud(a) {
-    var stand = { sessies: a.sessies || [] };
+    // vast = de vaste trainingen zoals de club ze heeft ingesteld; null = niet ingesteld (of
+    // een opslag met een ouder script): dan geldt de lijst uit inhoud.js.
+    var stand = { sessies: a.sessies || [], vast: Array.isArray(a.vast) ? a.vast : null };
     bewaar(KSLEUTEL, stand);
     return stand;
   }
@@ -1226,10 +1342,12 @@
   var WEKEN = Math.max(1, B.agenda.weken || 5);
   var periode = 0;        // 0 = vanaf deze week, 1 = de weken daarna, -1 = de weken ervoor
   var gekozenDag = null;  // de dag die in de kalender is aangetikt
+  var watBewerk = null;   // het moment waarbij iemand intikt wat er gedaan wordt: { id, tekst }
 
   function tekenAlles(stand) {
     agendaStand = stand;
     tekenProefnoot();
+    tekenLegendaVast();
     tekenKalender();
     tekenSessies();
   }
@@ -1265,9 +1383,35 @@
   function heeftBegeleider(s) {
     return wieKomen(s).some(function (n) { return s.reacties[n].begeleider; });
   }
+  // Een testdag: een moment waarbij een begeleider 'Dit is een testdag' heeft aangevinkt.
+  function isTestdag(s) { return !!s && s.soort === 'test'; }
+  // De eerstvolgende testdag uit de agenda, voor bij Testen. Zonder agenda in beeld telt de
+  // laatst opgehaalde.
+  function volgendeTestdag() {
+    var vandaag = iso(new Date());
+    var stand = agendaStand.sessies.length ? agendaStand : lees(agendaOpslag.gedeeld ? KSLEUTEL : ASLEUTEL, null);
+    return ((stand && Array.isArray(stand.sessies) && stand.sessies) || []).filter(function (s) { return isTestdag(s) && s.datum >= vandaag; })
+      .sort(function (a, b) { return (a.datum + a.tijd) < (b.datum + b.tijd) ? -1 : 1; })[0] || null;
+  }
+  // De vaste trainingen van de week: zoals de club ze in de app heeft ingesteld (Team > Beheer),
+  // anders de lijst uit inhoud.js. Een training van alleen het andere team valt weg.
+  function vastLijst() {
+    var lijst = Array.isArray(agendaStand.vast) ? agendaStand.vast : B.agenda.vast || [];
+    return lijst.filter(function (v) { return v && v.dag && (!v.team || !ik || !ik.team || v.team === ik.team); });
+  }
   function vastOp(datum) {
     var dag = weekdag(datum);
-    return (B.agenda.vast || []).filter(function (v) { return v.dag === dag; });
+    return vastLijst().filter(function (v) { return v.dag === dag; });
+  }
+  // De regel in de legenda van de kalender die zegt wat de licht gekleurde dagen zijn.
+  function tekenLegendaVast() {
+    var regel = $('#legenda-vast');
+    if (!regel) return;
+    var namen = vastLijst().map(function (v) { return String(v.naam || '').toLowerCase(); })
+      .filter(function (naam, i, alle) { return naam && alle.indexOf(naam) === i; });
+    regel.textContent = '';
+    regel.hidden = !namen.length;
+    if (namen.length) regel.append(maak('span', { class: 'vlak' }), namen.join(', '));
   }
 
   // In welk blok van weken valt deze dag?
@@ -1310,16 +1454,18 @@
         }
       });
       var n = Object.keys(namen).length;
+      var test = lijst.some(isTestdag);
       var label = dagVol(datum) + ': ' + (lijst.length
-        ? (lijst.length === 1 ? '1 training' : lijst.length + ' trainingen') + ', ' + (n === 1 ? '1 komt' : n + ' komen') +
+        ? (test ? 'testdag, ' : '') + (lijst.length === 1 ? '1 training' : lijst.length + ' trainingen') + ', ' + (n === 1 ? '1 komt' : n + ' komen') +
           (begeleid ? ', met begeleider' : ', nog geen begeleider')
         : 'niets gepland in de sportschool') +
         vast.map(function (v) { return '; ' + v.naam.toLowerCase(); }).join('');
       kal.append(maak('button', {
         type: 'button', 'data-datum': datum, 'aria-label': label, 'aria-pressed': String(datum === gekozenDag),
-        class: 'dagcel' + (datum < vandaag ? ' voorbij' : '') + (datum === vandaag ? ' vandaag' : '') + (vast.length ? ' vast' : '')
+        class: 'dagcel' + (datum < vandaag ? ' voorbij' : '') + (datum === vandaag ? ' vandaag' : '') + (vast.length ? ' vast' : '') + (test ? ' test' : '')
       },
-        maak('span', { class: 'mnd', tekst: d.getDate() === 1 || i === 0 ? MAANDEN[d.getMonth()] : '' }),
+        // Boven het getal: de maand (op de eerste dag), of 'test' op een testdag.
+        maak('span', { class: 'mnd', tekst: test ? 'test' : d.getDate() === 1 || i === 0 ? MAANDEN[d.getMonth()] : '' }),
         maak('span', { class: 'nr', tekst: String(d.getDate()) }),
         maak('span', { class: lijst.length ? 'punt ' + (begeleid ? 'met' : 'zonder') : 'punt geen', tekst: lijst.length ? String(n) : '' })));
     }
@@ -1464,7 +1610,12 @@
       function klaar() {
         ik = nieuw;
         bewaar(WSLEUTEL, ik);
+        eigenGehaald = 0;   // het schema hoort bij een naam en een team: opnieuw ophalen
+        wdGehaald = 0;      // de wedstrijden ook
+        txGehaald = 0;
+        toonWedstrijden();
         sluitWelkom();
+        haalWedstrijden();
         meld(eerste ? 'Hoi ' + ik.naam + '!' : 'Opgeslagen');
       }
       if (!ADRES) { klaar(); return; }
@@ -1482,6 +1633,8 @@
         if (nieuw.begeleider && !a.begeleider) { zetWieFout(foutTekst({ fout: 'begeleider' })); return; }
         nieuw.team = a.team || '';
         nieuw.bteam = a.bteam || '';
+        // De opslag kent deze naam als een tikfout die een begeleider heeft hersteld.
+        if (a.naam) nieuw.naam = a.naam;
         onthoud(a);
         klaar();
         werkGedeeldLogBij();
@@ -1527,9 +1680,10 @@
           maak('span', { class: 'num', tekst: String(d.getDate()) }),
           maak('span', { class: 'mnd', tekst: MAANDEN[d.getMonth()] })),
         maak('div', {},
-          maak('p', { class: 'sessie-tijd', tekst: s.tijd + ' · ' + s.plek }),
+          maak('p', { class: 'sessie-tijd' }, s.tijd + ' · ' + s.plek, isTestdag(s) ? maak('span', { class: 'testlabel', tekst: 'Testdag' }) : null),
           maak('p', { class: 'sessie-door', tekst: 'Voorgesteld door ' + s.door }),
           s.opmerking ? maak('p', { class: 'sessie-noot', tekst: s.opmerking }) : null)),
+      watVak(s, voorbij),
       maak('p', { class: 'begeleiding ' + (begeleiders.length ? 'ja' : 'nee'),
         tekst: begeleiders.length ? 'Begeleiding: ' + begeleiders.join(', ') : (voorbij ? 'Geen begeleider' : 'Nog geen begeleider') }),
       maak('p', { class: 'komen-kop', tekst: voorbij ? komen.length + ' opgegeven' : komen.length === 1 ? '1 komt' : komen.length + ' komen' }),
@@ -1543,6 +1697,36 @@
       ik && s.door === ik.naam ? maak('button', { type: 'button', class: 'link weghalen', tekst: 'Dit moment verwijderen', onclick: function () {
         if (window.confirm('Dit moment verwijderen voor iedereen?')) doe({ soort: 'weg', id: s.id }, 'Moment verwijderd');
       } }) : null);
+  }
+
+  // Wat er op een moment gedaan wordt (bijvoorbeeld 'Dag A, benen'): wie het moment voorstelde
+  // en een begeleider kunnen dat erbij zetten of veranderen. Het hoeft niet.
+  function watVak(s, voorbij) {
+    if (!ik || voorbij || !(s.door === ik.naam || ik.begeleider)) return null;
+    if (!watBewerk || watBewerk.id !== s.id) {
+      return maak('button', { type: 'button', class: 'link wat-link', tekst: s.opmerking ? 'Tekst wijzigen' : 'Erbij zetten wat we gaan doen',
+        onclick: function () {
+          watBewerk = { id: s.id, tekst: s.opmerking || '' };
+          tekenSessies();
+          var veld = $('#wat-veld');
+          if (veld) veld.focus();
+        } });
+    }
+    var veld = maak('input', { type: 'text', id: 'wat-veld', maxlength: 200, autocomplete: 'off', 'aria-label': 'Wat gaan we doen?',
+      placeholder: 'Bijvoorbeeld: Dag A, benen en sprint', value: watBewerk.tekst });
+    veld.addEventListener('input', function () { if (watBewerk) watBewerk.tekst = veld.value; });
+    var form = maak('form', { class: 'sessie-wat' }, veld,
+      maak('div', { class: 'acties' },
+        maak('button', { type: 'submit', class: 'knop smal', tekst: 'Opslaan' }),
+        maak('button', { type: 'button', class: 'knop smal licht', tekst: 'Annuleren', onclick: function () { watBewerk = null; tekenSessies(); } })));
+    form.addEventListener('submit', function (ev) {
+      ev.preventDefault();
+      var tekst = veld.value.replace(/\s+/g, ' ').trim();
+      watBewerk = null;
+      if (tekst === (s.opmerking || '')) { tekenSessies(); return; }
+      doe({ soort: 'moment-noot', id: s.id, opmerking: tekst }, tekst ? 'Opgeslagen' : 'Tekst weggehaald');
+    });
+    return form;
   }
 
   // De lijst onder de kalender: alles wat eraan komt, of alleen de aangetikte dag.
@@ -1623,6 +1807,7 @@
       var metDag = gekozenDag && gekozenDag >= vandaag;
       $('#vs-datum').min = vandaag;
       $('#vs-datum').value = metDag ? gekozenDag : '';
+      $('#vs-test-rij').hidden = !ik.begeleider;   // alleen een begeleider plant een testdag
       formulier.hidden = false;
       knop.hidden = true;
       (metDag ? $('#vs-tijd') : $('#vs-datum')).focus();
@@ -1641,13 +1826,12 @@
     $('#kal-terug').addEventListener('click', function () { periode--; kiesDag(null); });
     $('#kal-verder').addEventListener('click', function () { periode++; kiesDag(null); });
 
-    var vaste = (B.agenda.vast || []).map(function (v) { return v.naam.toLowerCase(); })
-      .filter(function (naam, i, alle) { return alle.indexOf(naam) === i; });
     $('#legenda').append(
       // Alleen de kleur: het getal in een dag is het aantal aanmeldingen.
       maak('li', {}, maak('span', { class: 'punt met', 'aria-hidden': 'true' }), 'aanmeldingen, met begeleider'),
       maak('li', {}, maak('span', { class: 'punt zonder', 'aria-hidden': 'true' }), 'aanmeldingen, nog geen begeleider'));
-    if (vaste.length) $('#legenda').append(maak('li', {}, maak('span', { class: 'vlak' }), vaste.join(', ')));
+    $('#legenda').append(maak('li', { id: 'legenda-vast', hidden: true }));
+    tekenLegendaVast();
 
     formulier.addEventListener('submit', function (ev) {
       ev.preventDefault();
@@ -1658,14 +1842,15 @@
       }
       var reacties = {};
       reacties[ik.naam] = { komt: true, begeleider: !!ik.begeleider, team: ik.team || '' };
+      var testdag = !!ik.begeleider && $('#vs-test').checked;
       // De kalender springt naar de weken van het nieuwe moment.
       toonPeriodeVan(datum);
       if (gekozenDag) gekozenDag = datum;
       doe({ soort: 'nieuw', sessie: {
         id: Date.now().toString(36) + Math.random().toString(36).slice(2, 6),
         datum: datum, tijd: tijd, plek: B.agenda.plek, door: ik.naam,
-        opmerking: $('#vs-noot').value.trim(), reacties: reacties
-      } }, 'Moment voorgesteld');
+        opmerking: $('#vs-noot').value.trim(), soort: testdag ? 'test' : '', reacties: reacties
+      } }, testdag ? 'Testdag gepland' : 'Moment voorgesteld');
       sluit();
     });
   }
@@ -1689,7 +1874,7 @@
   }
   // 'herhalingen per been' (zo komt het uit het Sheet) wordt 'herh. per been'.
   function eenheidKort(e) {
-    return String(e || '').replace(/^herhalingen\b/, 'herh.').replace(/^seconden\b/, 'sec').replace(/^meter\b/, 'm');
+    return String(e || '').replace(/^herhalingen\b/, 'herh.').replace(/^seconden\b/, 'sec').replace(/^minuten\b/, 'min').replace(/^meter\b/, 'm');
   }
   function hoeveel(r) {
     return r.sets + ' × ' + r.aantal + ' ' + eenheidKort(r.eenheid) + (r.per ? ' per ' + r.per : '');
@@ -1842,18 +2027,25 @@
   // Per oefening: hoe vaak, het verloop in het klein en het laatste gewicht (of aantal).
   // Tik op een oefening voor de grote grafiek en alle keren.
   function tekenPerOefening(data) {
+    // Het voorbeeld hoort bij het schema uit inhoud.js; het eigen logboek bij het schema van nu.
+    // Een oefening die in geen van die dagen staat komt onder 'Overig'.
+    var dagen = voorbeeldAan ? KR.dagen : dagenNu();
     var groepen = {}, volgorde = [];
     data.forEach(function (r) {
-      var o = oefening(r.oefening);
+      var o = voorbeeldAan ? alleOefeningen.filter(function (x) { return x.id === r.oefening; })[0] : oefening(r.oefening);
       var sleutel = o ? o.id : 'naam:' + r.naam;
-      if (!groepen[sleutel]) { groepen[sleutel] = { sleutel: sleutel, o: o, naam: o ? o.naam : r.naam, dag: o ? o.dag : 'overig', regels: [] }; volgorde.push(sleutel); }
+      if (!groepen[sleutel]) {
+        var dag = o && dagen.filter(function (d) { return d.oefeningen.some(function (x) { return x.id === o.id; }); })[0];
+        groepen[sleutel] = { sleutel: sleutel, o: o, naam: o ? o.naam : r.naam, dag: dag ? dag.id : 'overig', regels: [] };
+        volgorde.push(sleutel);
+      }
       groepen[sleutel].regels.push(r);
     });
     var lijstAlle = volgorde.map(function (s) { return groepen[s]; });
     lijstAlle.forEach(function (g) { g.regels.sort(opVolgorde); });
 
     // Welke dagen er zijn (alleen dagen met iets gelogd), en welke er open staat.
-    var dagIds = KR.dagen.map(function (d) { return d.id; }).filter(function (id) {
+    var dagIds = dagen.map(function (d) { return d.id; }).filter(function (id) {
       return lijstAlle.some(function (g) { return g.dag === id; });
     });
     if (lijstAlle.some(function (g) { return g.dag === 'overig'; })) dagIds.push('overig');
@@ -1864,9 +2056,11 @@
     var keus = $('#v-dagen');
     keus.textContent = '';
     keus.hidden = dagIds.length < 2;
+    keus.classList.toggle('veel', dagIds.length > 3);
+    function dagMet(id) { return dagen.filter(function (d) { return d.id === id; })[0]; }
     dagIds.forEach(function (id) {
       keus.append(maak('button', {
-        type: 'button', 'aria-pressed': String(id === vDag), tekst: id === 'overig' ? 'Overig' : dagVan(id).naam,
+        type: 'button', 'aria-pressed': String(id === vDag), tekst: id === 'overig' ? 'Overig' : dagMet(id).naam,
         onclick: function () { vDag = id; vOpen = null; vAlles = false; tekenPerOefening(data); }
       }));
     });
@@ -1874,7 +2068,7 @@
     // Schemavolgorde; oefeningen die niet (meer) in het schema staan op naam.
     var rijen = vDag === 'overig'
       ? lijstAlle.filter(function (g) { return g.dag === 'overig'; }).sort(function (a, b) { return a.naam.localeCompare(b.naam, 'nl'); })
-      : dagVan(vDag).oefeningen.map(function (o) { return groepen[o.id]; }).filter(Boolean);
+      : dagMet(vDag).oefeningen.map(function (o) { return groepen[o.id]; }).filter(Boolean);
 
     var ul = $('#v-oef');
     ul.textContent = '';
@@ -2145,6 +2339,9 @@
   function volgendeTekst(regels) {
     var w = T.weken || [6, 8];
     var vandaag = iso(new Date());
+    // Een testdag in de agenda gaat voor de datum uit inhoud.js.
+    var gepland = volgendeTestdag();
+    if (gepland) return 'Volgende testdag: ' + dagVol(gepland.datum) + (gepland.tijd ? ' om ' + gepland.tijd : '') + '.';
     if (/^\d{4}-\d{2}-\d{2}$/.test(T.volgende || '') && T.volgende >= vandaag) return 'Volgende testdag: ' + dagVol(T.volgende) + '.';
     var laatste = regels.map(function (r) { return r.datum; }).sort().pop();
     if (!laatste) return 'Om de ' + w[0] + ' tot ' + w[1] + ' weken.';
@@ -2648,11 +2845,16 @@
   //
   // Wat spelers delen, van de laatste vier weken (logboek) en alles (testen). De algemene
   // begeleiderscode ziet beide teams, die van een team alleen dat team (koppeling/Code.gs).
-  // Drie weergaven: per speler, per training (dag) en de testen.
+  // Vier weergaven: per speler, per training (dag), de testen en de schema's. Een begeleider
+  // maakt daar het schema van een team of van één speler (zie 'Schema's maken' hieronder).
 
-  var ov = { regels: {}, testen: {}, sessies: [], bteam: '', weken: [], geladen: false };
+  var ov = { regels: {}, testen: {}, sessies: [], schemas: null, spelers: [], bteam: '', weken: [], geladen: false };
   var ovTeam = '';
   var ovWeergave = 'spelers';
+  var ovOpen = {};        // welke spelers openstaan, zodat dat na opslaan zo blijft
+  var ovBewerk = null;    // het schema dat de begeleider aan het aanpassen is
+  var bhForm = null;      // het formulier in Beheer dat openstaat (zie 'Beheer' hieronder)
+  var bhTak = '';         // de dag waarvan Beheer de teksten toont
 
   function bouwOverzicht() {
     doc.querySelectorAll('#ov-weergave button').forEach(function (k) {
@@ -2666,13 +2868,18 @@
 
   function tekenOverzicht() {
     var vak = $('#ov-uit'), standEl = $('#ov-stand');
+    // Wie midden in een schema even naar een ander deel ging, vindt het formulier terug zoals het was.
+    if ((ovBewerk || bhForm) && ov.geladen) { tekenOv(); return; }
     var dezeMa = maandag(new Date());
     var weken = [3, 2, 1, 0].map(function (w) { return plus(dezeMa, -7 * w); });
     vak.textContent = '';
     ov.geladen = false;
+    ovBewerk = null;
+    bhForm = null;
     $('#ov-noot').textContent = '';
     standEl.textContent = 'Het overzicht wordt opgehaald.';
     $('#ov-team').hidden = true;
+    $('#ov-weergave').hidden = false;
 
     vraag({ soort: 'overzicht', sinds: iso(weken[0]) }).then(function (a) {
       function perNaam(lijst) {
@@ -2683,25 +2890,31 @@
         });
         return uit;
       }
-      // Een opslag met een oude versie van het script geeft geen testen, agenda of team mee.
+      // Een opslag met een oude versie van het script geeft geen testen, agenda of team mee,
+      // en ook geen schema's: dan staat er geen knop om een schema te maken.
       ov = { regels: perNaam(a.regels), testen: perNaam(a.testen), sessies: a.sessies || agendaStand.sessies || [],
-        bteam: a.bteam || 'beide', weken: weken, geladen: true };
+        schemas: Array.isArray(a.schemas) ? a.schemas : null,
+        spelers: (a.spelers || []).filter(function (x) { return x && x.naam && !(x.naam in {}); }),
+        bteam: a.bteam || 'beide', weken: weken, geladen: true,
+        // Een opslag met een oudere versie van het script geeft geen beheer mee.
+        beheer: a.beheer && Array.isArray(a.beheer.wedstrijden) ? a.beheer : null,
+        // De vaste trainingen; een opslag met een ouder script geeft ze niet mee (vastKan).
+        vast: Array.isArray(a.vast) ? a.vast : null, vastKan: 'vast' in a };
+      if (ov.beheer) zetTeksten(ov.beheer.teksten);
       tekenOv();
     }).catch(function (f) { standEl.textContent = foutTekst(f); });
   }
 
-  // Het team van een speler: dat van zijn laatst gedeelde regel of uitslag.
+  // Het team van een speler: dat van zijn laatst gedeelde regel of uitslag, anders zoals de
+  // opslag hem kent (iemand die langer dan vier weken niets logde, of alleen een schema heeft).
   function teamVanSpeler(naam) {
     var alle = (ov.regels[naam] || []).concat(ov.testen[naam] || []);
     var laatste = alle.slice().sort(function (x, y) { return x.datum < y.datum ? 1 : -1; })[0];
-    return (laatste && laatste.team) || '';
+    if (laatste && laatste.team) return laatste.team;
+    var bekend = ov.spelers.filter(function (x) { return x.naam === naam; })[0];
+    return (bekend && bekend.team) || '';
   }
 
-  // De dag van het krachtschema bij een oefening (A of B), op naam.
-  function dagVanOefening(naam) {
-    var o = alleOefeningen.filter(function (x) { return x.naam === naam; })[0];
-    return o ? o.dag : '';
-  }
   function zwaarteGem(regels) {
     var z = regels.filter(function (r) { return r.zwaarte > 0; }).map(function (r) { return r.zwaarte; });
     return z.length ? z.reduce(function (a, b) { return a + b; }, 0) / z.length : 0;
@@ -2710,18 +2923,25 @@
     if (!z) return null;
     return maak('span', { class: 'ov-zw ' + (z >= 8 ? 'zwaar' : z >= 5 ? 'middel' : 'licht'), tekst: 'zwaarte ' + getal1(z) });
   }
-  // 'Dag A · 6 oefeningen'
-  function trainingTekst(regels) {
-    var dagen = {};
-    regels.forEach(function (r) { var d = dagVanOefening(r.oefening); if (d) dagen[d] = true; });
-    var namen = KR.dagen.filter(function (d) { return dagen[d.id]; }).map(function (d) { return d.naam; });
+  // 'Dag A · 6 oefeningen': de dagen van het schema dat deze speler volgt waar iets van gelogd is.
+  function trainingTekst(regels, speler) {
+    var gedaan = {};
+    regels.forEach(function (r) { gedaan[String(r.oefening).toLowerCase()] = true; });
+    var namen = dagenVanSpeler(speler).filter(function (d) {
+      return d.oefeningen.some(function (o) { return gedaan[String(o.naam).toLowerCase()]; });
+    }).map(function (d) { return d.naam; });
     return (namen.length ? namen.join(' en ') + ' · ' : '') + regels.length + (regels.length === 1 ? ' oefening' : ' oefeningen');
   }
 
   function tekenOv() {
     var keus = $('#ov-team');
-    var namen = Object.keys(ov.regels).concat(Object.keys(ov.testen).filter(function (n) { return !ov.regels[n]; }))
-      .sort(function (x, y) { return x.localeCompare(y, 'nl'); });
+    if (ovBewerk) { tekenSchemaMaker(); return; }
+    if (bhForm && (ovWeergave === 'beheer' || bhForm.soort === 'naam')) { tekenBhForm(); return; }
+    bhForm = null;
+    $('#ov-weergave').hidden = false;
+    var namen = Object.keys(ov.regels).concat(Object.keys(ov.testen).filter(function (n) { return !ov.regels[n]; }));
+    ov.spelers.forEach(function (x) { if (namen.indexOf(x.naam) < 0) namen.push(x.naam); });
+    namen.sort(function (x, y) { return x.localeCompare(y, 'nl'); });
     var teams = {};
     namen.forEach(function (n) { var t = teamVanSpeler(n); if (t) teams[t] = true; });
     if (ov.bteam !== 'beide') ovTeam = '';
@@ -2729,7 +2949,7 @@
 
     // De keuze staat er alleen voor wie beide teams ziet, en als er spelers van beide teams delen.
     keus.textContent = '';
-    keus.hidden = !(ov.bteam === 'beide' && teams['1'] && teams['2']);
+    keus.hidden = !(ov.bteam === 'beide' && teams['1'] && teams['2']) || ovWeergave === 'beheer';
     [['', 'Beide teams'], ['1', 'Team 1'], ['2', 'Team 2']].forEach(function (k) {
       keus.append(maak('button', { type: 'button', class: 'chip', 'aria-pressed': String(ovTeam === k[0]), tekst: k[1],
         onclick: function () { ovTeam = k[0]; tekenOv(); } }));
@@ -2746,6 +2966,8 @@
     vak.textContent = '';
     if (ovWeergave === 'trainingen') tekenOvTrainingen(gekozen, welkTeam);
     else if (ovWeergave === 'testen') tekenOvTesten(gekozen, welkTeam);
+    else if (ovWeergave === 'schemas') tekenOvSchemas(welkTeam);
+    else if (ovWeergave === 'beheer') tekenOvBeheer();
     else tekenOvSpelers(gekozen, welkTeam);
   }
 
@@ -2753,11 +2975,12 @@
   function tekenOvSpelers(namen, welkTeam) {
     var vak = $('#ov-uit'), standEl = $('#ov-stand'), weken = ov.weken;
     $('#ov-noot').textContent = 'Het getal is het aantal dagen met een gelogde oefening.';
-    if (!namen.length) {
-      standEl.textContent = welkTeam('nog niemand heeft iets gelogd of getest.');
-      return;
-    }
-    standEl.textContent = welkTeam((namen.length === 1 ? '1 speler heeft' : namen.length + ' spelers hebben') + ' iets gelogd of getest.');
+    if (!namen.length) standEl.textContent = welkTeam('nog niemand heeft iets gelogd of getest.');
+    else standEl.textContent = welkTeam(namen.length === 1 ? '1 speler.' : namen.length + ' spelers.');
+    // Een schema maken kan ook voor iemand die nog niets gelogd heeft.
+    var nieuwKnop = ov.schemas ? maak('button', { type: 'button', class: 'link ov-nieuw', tekst: 'Schema voor een andere speler',
+      onclick: function () { openSchemaMaker('speler', '', ''); } }) : null;
+    if (!namen.length) { if (nieuwKnop) vak.append(nieuwKnop); return; }
 
     var kop = maak('div', { class: 'ov-rij ov-kop', 'aria-hidden': 'true' }, maak('span'));
     weken.forEach(function (ma, i) { kop.append(maak('span', { tekst: i === 3 ? 'nu' : 'wk ' + weeknr(ma) })); });
@@ -2767,16 +2990,22 @@
       var regels = (ov.regels[naam] || []).slice().sort(function (x, y) { return x.datum < y.datum ? 1 : -1; });
       var team = teamVanSpeler(naam);
       var id = 'ov-' + nr;
-      var detail = maak('div', { class: 'extra', id: id, hidden: true });
-      var knop = maak('button', { type: 'button', class: 'ov-naam', 'aria-expanded': 'false', 'aria-controls': id,
+      var staatOpen = !!ovOpen[naam];
+      var detail = maak('div', { class: 'extra', id: id, hidden: !staatOpen });
+      if (staatOpen) vulSpeler(detail, naam, regels);
+      var sch = schemaVanSpeler(naam, team);
+      var knop = maak('button', { type: 'button', class: 'ov-naam', 'aria-expanded': String(staatOpen), 'aria-controls': id,
         onclick: function () {
           var open = detail.hidden;
           if (open && !detail.childNodes.length) vulSpeler(detail, naam, regels);
           detail.hidden = !open;
+          ovOpen[naam] = open;
           knop.setAttribute('aria-expanded', String(open));
         } },
         maak('span', { class: 'pn' }, naam, team && ov.bteam === 'beide' ? teamLabel(team) : null,
-          maak('span', { class: 'pp', tekst: regels.length ? 'laatst ' + dagTekst(regels[0].datum) : 'alleen testen' })));
+          sch && !schemaVerlopen(sch) ? maak('span', { class: 'teamlabel ov-eigen', tekst: 'eigen schema' }) : null,
+          maak('span', { class: 'pp', tekst: regels.length ? 'laatst ' + dagTekst(regels[0].datum)
+            : (ov.testen[naam] || []).length ? 'alleen testen' : 'niets gelogd in vier weken' })));
       var rij = maak('div', { class: 'ov-rij' }, knop);
       weken.forEach(function (ma, i) {
         var n = Object.keys(dagenIn(regels, ma)).length;
@@ -2784,10 +3013,12 @@
       });
       vak.append(rij, detail);
     });
+    if (nieuwKnop) vak.append(nieuwKnop);
   }
 
-  // Wat er onder een speler openklapt: de laatste uitslag per test, dan per trainingsdag de oefeningen.
+  // Wat er onder een speler openklapt: zijn schema, de laatste uitslag per test, dan per trainingsdag de oefeningen.
   function vulSpeler(detail, naam, regels) {
+    if (ov.schemas) detail.append(schemaBlok(naam, teamVanSpeler(naam)));
     var uitslagen = ov.testen[naam] || [];
     if (uitslagen.length) {
       detail.append(maak('h3', { class: 'dagkop', tekst: 'Testen' }));
@@ -2800,13 +3031,18 @@
     regels.forEach(function (r) { (perDag[r.datum] = perDag[r.datum] || []).push(r); });
     Object.keys(perDag).sort().reverse().forEach(function (datum) {
       var dag = perDag[datum];
-      detail.append(maak('h3', { class: 'dagkop ov-dagkop' }, dagTekst(datum) + ' · ' + trainingTekst(dag), zwaartePil(zwaarteGem(dag))));
+      detail.append(maak('h3', { class: 'dagkop ov-dagkop' }, dagTekst(datum) + ' · ' + trainingTekst(dag, naam), zwaartePil(zwaarteGem(dag))));
       dag.forEach(function (r) {
         detail.append(maak('div', { class: 'logregel' },
           maak('span', { class: 'wat', tekst: r.oefening }),
           maak('span', { class: 'hoe', tekst: logTekst(r) })));
       });
     });
+    // Een tikfout in de naam, of twee namen voor dezelfde speler: de begeleider zet het recht.
+    if (ov.beheer) {
+      detail.append(maak('button', { type: 'button', class: 'link ov-nieuw', tekst: 'Naam herstellen',
+        onclick: function () { bhOpen({ soort: 'naam', van: naam, naar: '', geteld: null }); } }));
+    }
   }
 
   // De laatste uitslag van één test voor één speler, met de vooruitgang: { waarde: '1,90 s',
@@ -2872,8 +3108,9 @@
     standEl.textContent = welkTeam((lijst.length === 1 ? '1 dag' : lijst.length + ' dagen') + ' in de laatste vier weken.');
 
     lijst.forEach(function (d, nr) {
-      var tijden = d.momenten.map(function (s) { return s.tijd + (s.plek ? ' ' + s.plek.toLowerCase() : ''); }).sort();
+      var tijden = d.momenten.map(function (s) { return s.tijd + (s.plek ? ' ' + s.plek.toLowerCase() : '') + (isTestdag(s) ? ' (testdag)' : ''); }).sort();
       vak.append(maak('h3', { class: 'dagkop ov-dag' }, dagTekst(d.datum) + (tijden.length ? ' · ' + tijden.join(', ') : '')));
+      d.momenten.forEach(function (s) { if (s.opmerking) vak.append(maak('p', { class: 'sessie-noot', tekst: s.opmerking })); });
       Object.keys(d.wie).sort(function (x, y) { return x.localeCompare(y, 'nl'); }).forEach(function (n, j) {
         var regels = d.wie[n];
         var id = 'ovt-' + nr + '-' + j;
@@ -2889,7 +3126,7 @@
             knop.setAttribute('aria-expanded', String(open));
           } },
           maak('span', { class: 'pn' }, n, team && ov.bteam === 'beide' ? teamLabel(team) : null,
-            maak('span', { class: 'pp', tekst: trainingTekst(regels) })),
+            maak('span', { class: 'pp', tekst: trainingTekst(regels, n) })),
           zwaartePil(zwaarteGem(regels)),
           maak('span', { class: 'pijl', 'aria-hidden': 'true' }));
         vak.append(knop, detail);
@@ -2925,6 +3162,1043 @@
     });
   }
 
+  // ---------- Schema's maken (voor de begeleider) ----------
+  //
+  // Een begeleider maakt een schema van begin tot eind zelf: dagen met een eigen naam, en
+  // per dag de oefeningen die hij intikt, met sets en aantal en een opmerking. Dat kan voor
+  // een team (het teamschema: wat iedereen bij Training ziet) en voor één speler (een eigen
+  // schema, bijvoorbeeld bij een blessure). Opslaan vervangt in het Sheet alle rijen van dat
+  // schema (schema-zet in koppeling/Code.gs); spelers zien het de volgende keer dat ze
+  // Training of Logboek openen.
+
+  function schemaVanSpeler(naam, team) {
+    var n = String(naam).toLowerCase();
+    return (ov.schemas || []).filter(function (x) {
+      return !x.heleTeam && String(x.speler).toLowerCase() === n && (!team || x.team === team);
+    })[0] || null;
+  }
+  function teamSchemaVan(team) {
+    return (ov.schemas || []).filter(function (x) { return x.heleTeam && x.team === team && x.regels.length; })[0] || null;
+  }
+  function schemaVerlopen(sch) {
+    return /^\d{4}-\d{2}-\d{2}$/.test(sch.tot || '') && sch.tot < iso(new Date());
+  }
+
+  // De regels van een schema per dag: [{ naam, oefeningen: [{ naam, dosering, opmerking }] }].
+  function schemaDagen(sch) {
+    var dagen = [], per = {};
+    (sch.regels || []).forEach(function (r) {
+      var naam = r.dag || 'Training', sleutel = naam.toLowerCase();
+      if (!per[sleutel]) dagen.push(per[sleutel] = { naam: naam, oefeningen: [] });
+      per[sleutel].oefeningen.push({ naam: r.naam, dosering: r.dosering || '', opmerking: r.opmerking || '' });
+    });
+    return dagen;
+  }
+  // Het schema uit inhoud.js in dezelfde vorm.
+  function appDagen() {
+    return KR.dagen.map(function (d) {
+      return { naam: d.naam, oefeningen: d.oefeningen.map(function (o) { return { naam: o.naam, dosering: o.dosering || '', opmerking: '' }; }) };
+    });
+  }
+  // De dagen van een team: het teamschema uit het Sheet, anders dat uit inhoud.js.
+  function dagenVanTeam(team) {
+    var sch = teamSchemaVan(team);
+    return sch ? schemaDagen(sch) : appDagen();
+  }
+  // De dagen die een speler volgt: zijn eigen schema als dat oefeningen heeft, anders die van zijn team.
+  function dagenVanSpeler(naam) {
+    var team = teamVanSpeler(naam);
+    var sch = ov.schemas ? schemaVanSpeler(naam, team) : null;
+    return sch && !schemaVerlopen(sch) && sch.regels.length ? schemaDagen(sch) : dagenVanTeam(team);
+  }
+  // 'Dag A · 8 oefeningen, Dag B · 7 oefeningen'
+  function dagenKort(dagen) {
+    return dagen.map(function (d) {
+      return d.naam + ' · ' + d.oefeningen.length + (d.oefeningen.length === 1 ? ' oefening' : ' oefeningen');
+    }).join(', ');
+  }
+
+  // Een schema uitgeschreven: per dag de oefeningen met sets, aantal en opmerking.
+  function schemaLijst(sch) {
+    var deel = doc.createDocumentFragment();
+    schemaDagen(sch).forEach(function (d) {
+      var lijst = maak('ol', { class: 'ov-schema-lijst' });
+      d.oefeningen.forEach(function (o) {
+        // Zonder eigen sets en aantal geldt wat inhoud.js bij die oefening zegt.
+        var dos = o.dosering || (uitBieb(o.naam) || {}).dosering || '';
+        var rest = [String(dos).replace(/\s*x\s*/i, ' × '), o.opmerking].filter(Boolean).join(' · ');
+        lijst.append(maak('li', null, maak('b', { tekst: o.naam }), rest ? ' · ' + rest : null));
+      });
+      deel.append(maak('p', { class: 'ov-schema-dag', tekst: d.naam }), lijst);
+    });
+    return deel;
+  }
+
+  // Onder een speler in het overzicht: welk schema hij volgt, met de knop om het te maken of te wijzigen.
+  function schemaBlok(naam, team) {
+    var sch = schemaVanSpeler(naam, team);
+    var blok = maak('div', { class: 'ov-schema' });
+    if (!sch) {
+      blok.append(maak('p', { class: 'ov-schema-kop' }, maak('b', { tekst: 'Volgt het teamschema' })));
+    } else {
+      var onder = [schemaVerlopen(sch) ? 'verlopen op ' + kortDatum(sch.tot) : sch.tot ? 'tot en met ' + kortDatum(sch.tot) : '',
+        sch.door ? 'door ' + sch.door : ''].filter(Boolean).join(' · ');
+      blok.append(maak('p', { class: 'ov-schema-kop' }, maak('b', { tekst: 'Eigen schema' }), onder ? maak('small', { tekst: onder }) : null));
+      if (sch.noot) blok.append(maak('p', { class: 'ov-schema-noot', tekst: sch.noot }));
+      if (sch.regels.length) blok.append(schemaLijst(sch));
+      else blok.append(maak('p', { class: 'ov-schema-dag', tekst: 'Oefeningen: die van het team' }));
+    }
+    blok.append(maak('button', { type: 'button', class: 'knop smal licht', tekst: sch ? 'Schema wijzigen' : 'Eigen schema maken',
+      onclick: function () { openSchemaMaker('speler', naam, team); } }));
+    return blok;
+  }
+
+  // De weergave Schema's: per team het teamschema, daaronder wie een eigen schema heeft.
+  function tekenOvSchemas(welkTeam) {
+    var vak = $('#ov-uit'), standEl = $('#ov-stand');
+    $('#ov-noot').textContent = '';
+    if (!ov.schemas) {
+      standEl.textContent = 'Schema’s maken kan nog niet: het script bij het Sheet is een oudere versie. Meld het aan de beheerder.';
+      return;
+    }
+    var teams = ov.bteam === 'beide' ? (ovTeam ? [ovTeam] : ['1', '2']) : [ov.bteam];
+    var eigen = ov.schemas.filter(function (x) { return !x.heleTeam && teams.indexOf(x.team) >= 0; })
+      .sort(function (x, y) { return String(x.speler).localeCompare(String(y.speler), 'nl'); });
+    var lopend = eigen.filter(function (x) { return !schemaVerlopen(x); }).length;
+    standEl.textContent = welkTeam(lopend === 1 ? '1 speler met een eigen schema.'
+      : lopend ? lopend + ' spelers met een eigen schema.'
+      : eigen.length ? 'geen eigen schema dat nog loopt.' : 'nog niemand heeft een eigen schema.');
+
+    teams.forEach(function (t) {
+      var sch = teamSchemaVan(t);
+      var blok = maak('div', { class: 'ov-schema' });
+      blok.append(maak('p', { class: 'ov-schema-kop' },
+        maak('b', null, 'Teamschema', ov.bteam === 'beide' ? teamLabel(t) : null),
+        maak('small', { tekst: sch ? (sch.door ? 'gemaakt door ' + sch.door : 'gemaakt in de app') : 'het schema dat in de app staat' })));
+      if (sch && sch.noot) blok.append(maak('p', { class: 'ov-schema-noot', tekst: sch.noot }));
+      blok.append(maak('p', { class: 'ov-schema-dag', tekst: dagenKort(dagenVanTeam(t)) }));
+      blok.append(maak('button', { type: 'button', class: 'knop smal licht', tekst: 'Teamschema wijzigen',
+        onclick: function () { openSchemaMaker('team', '', t); } }));
+      vak.append(blok);
+    });
+
+    vak.append(maak('h3', { class: 'dagkop', tekst: 'Eigen schema’s' }));
+    eigen.forEach(function (sch) {
+      var onder = [schemaVerlopen(sch) ? 'verlopen op ' + kortDatum(sch.tot) : sch.tot ? 'tot en met ' + kortDatum(sch.tot) : '',
+        sch.regels.length ? dagenKort(schemaDagen(sch)) : 'alleen een opmerking'].filter(Boolean).join(' · ');
+      vak.append(maak('button', { type: 'button', class: 'ov-wie', onclick: function () { openSchemaMaker('speler', sch.speler, sch.team); } },
+        maak('span', { class: 'pn' }, sch.speler, ov.bteam === 'beide' ? teamLabel(sch.team) : null, maak('span', { class: 'pp', tekst: onder })),
+        maak('span', { class: 'ov-wijzig', tekst: 'Wijzigen' })));
+    });
+    vak.append(maak('button', { type: 'button', class: 'link ov-nieuw', tekst: 'Schema voor een speler',
+      onclick: function () { openSchemaMaker('speler', '', ''); } }));
+  }
+
+  // ---------- Beheer ----------
+  //
+  // Wat een begeleider buiten de schema's om kan aanpassen: de wedstrijden in de opslag
+  // (weghalen), de teksten van de voedingsgids (een moment herschrijven, een tekstvak erbij) en
+  // de opslag zelf (zien hoeveel er staat, oude rijen opruimen). De voedingsgids en het opruimen
+  // gelden voor iedereen en zijn er daarom alleen voor wie beide teams begeleidt.
+  // bhForm = null (de lijst) of het formulier dat openstaat:
+  //   { soort: 'stap', tak, stap, als, dan, waarom }
+  //   { soort: 'vak', id, bestond, plek, titel, tekst }
+  //   { soort: 'ruim', voor, wat: { agenda, logboek, testen }, geteld }
+  //   { soort: 'vast', lijst: [{ dag, tijd, naam, team }] }   de vaste trainingen van de week
+  //   { soort: 'naam', van, naar, geteld }       de naam van een speler herstellen (vanuit Spelers)
+  //   { soort: 'toegang', data }                 de lijst van begeleiders en codes
+  //   { soort: 'tgcode', data, welke, was, waarde }
+  //   { soort: 'tgwie', data, rij, was, naam, rol, team, waarde, heeftCode, zelf }
+  // met daarbij fout en bezig.
+
+  function bhMeervoud(n, een, meer) { return n + ' ' + (n === 1 ? een : meer); }
+
+  function bhOpen(form) {
+    form.fout = '';
+    form.bezig = false;
+    bhForm = form;
+    tekenOv();
+    $('#k-overzicht').scrollIntoView({ behavior: rustig ? 'auto' : 'smooth', block: 'start' });
+  }
+  function bhSluit() { bhForm = null; tekenOv(); }
+
+  function tekenOvBeheer() {
+    var vak = $('#ov-uit'), standEl = $('#ov-stand');
+    var BH = B.beheer || {};
+    $('#ov-noot').textContent = '';
+    standEl.textContent = '';
+    if (!ov.beheer) { standEl.textContent = BH.oud || 'Beheer kan nog niet.'; return; }
+    var alles = ov.bteam === 'beide';
+
+    // Wedstrijden
+    vak.append(maak('h3', { class: 'dagkop', tekst: 'Wedstrijden' }));
+    ov.beheer.wedstrijden.forEach(function (x) {
+      var onder = [x.datum ? kortDatum(x.datum) : '', x.door ? 'ingestuurd door ' + x.door : ''].filter(Boolean).join(' · ');
+      var blok = maak('div', { class: 'ov-schema' },
+        maak('p', { class: 'ov-schema-kop' }, maak('b', null, x.titel, alles ? teamLabel(x.team) : null), onder ? maak('small', { tekst: onder }) : null));
+      blok.append(maak('button', { type: 'button', class: 'knop smal licht', tekst: 'Weghalen',
+        onclick: function () {
+          if (!window.confirm('De wedstrijd ' + x.titel + ' weghalen voor team ' + x.team + '? De spelers zien hem dan niet meer.')) return;
+          vraag({ soort: 'wedstrijd-weg', id: x.id, team: x.team }).then(function (a) {
+            if (a.beheer) ov.beheer = a.beheer;
+            wdGehaald = 0;
+            haalWedstrijden();
+            tekenOv();
+            meld('Wedstrijd weggehaald');
+          }).catch(function (f) { meld('Niet gelukt. ' + foutTekst(f)); });
+        } }));
+      vak.append(blok);
+    });
+    if (!ov.beheer.wedstrijden.length) vak.append(maak('p', { class: 'klein', tekst: 'Er staat nog geen wedstrijd in de opslag.' }));
+    if (BH.wedstrijdNoot) vak.append(maak('p', { class: 'klein', tekst: BH.wedstrijdNoot }));
+
+    if (!alles) {
+      if (BH.alleenAlles) vak.append(maak('p', { class: 'klein', tekst: BH.alleenAlles }));
+      return;
+    }
+
+    // Vaste trainingen: de dagen die de kalender licht kleurt.
+    if (ov.vastKan) {
+      var vaste = ov.vast || B.agenda.vast || [];
+      vak.append(maak('h3', { class: 'dagkop', tekst: 'Vaste trainingen' }));
+      if (vaste.length) {
+        var vasteLijst = maak('ul', { class: 'bh-opslag' });
+        vaste.forEach(function (v) {
+          vasteLijst.append(maak('li', null, maak('b', { tekst: v.dag + ' ' + v.tijd }),
+            maak('span', { tekst: v.naam + (v.team ? ' · team ' + v.team : '') })));
+        });
+        vak.append(vasteLijst);
+      } else {
+        vak.append(maak('p', { class: 'klein', tekst: 'Er zijn geen vaste trainingen ingesteld.' }));
+      }
+      if (vaste.length && BH.vastNoot) vak.append(maak('p', { class: 'klein', tekst: BH.vastNoot }));
+      vak.append(maak('button', { type: 'button', class: 'knop smal licht', tekst: 'Wijzigen',
+        onclick: function () {
+          bhOpen({ soort: 'vast', lijst: vaste.map(function (v) { return { dag: v.dag, tijd: v.tijd || '', naam: v.naam || '', team: v.team || '' }; }) });
+        } }));
+    }
+
+    // Begeleiders en codes: de codes worden pas opgehaald als iemand dit opent.
+    vak.append(maak('h3', { class: 'dagkop', tekst: 'Begeleiders en codes' }));
+    if (BH.toegangNoot) vak.append(maak('p', { class: 'klein', tekst: BH.toegangNoot }));
+    vak.append(maak('button', { type: 'button', class: 'knop smal licht', tekst: 'Openen', onclick: function () { tgLijst(null); } }));
+
+    // Voedingsgids: per dag de momenten en de tekstvakken
+    var takken = alleTakken();
+    var tak = takken.filter(function (t) { return t.id === bhTak; })[0] || takken[0];
+    bhTak = tak.id;
+    vak.append(maak('h3', { class: 'dagkop', tekst: 'Voedingsgids' }));
+    var dagen = maak('div', { class: 'teamkeus bh-dagen', role: 'group', 'aria-label': 'Welke dag' });
+    takken.forEach(function (t) {
+      dagen.append(maak('button', { type: 'button', class: 'chip', 'aria-pressed': String(t === tak), tekst: t.naam,
+        onclick: function () { bhTak = t.id; tekenOv(); } }));
+    });
+    vak.append(dagen);
+    tak.stappen.forEach(function (stap) {
+      var anders = ['als', 'dan', 'waarom'].some(function (v) { return !!aangepast(tak.id, stap.id, v); });
+      vak.append(maak('button', { type: 'button', class: 'ov-wie',
+        onclick: function () {
+          bhOpen({ soort: 'stap', tak: tak, stap: stap, als: stapTekst(tak.id, stap, 'als'), dan: stapTekst(tak.id, stap, 'dan'),
+            waarom: stapTekst(tak.id, stap, 'waarom') || '' });
+        } },
+        maak('span', { class: 'pn' }, stap.wanneer, maak('span', { class: 'pp', tekst: anders ? 'aangepast' : 'de tekst uit de app' })),
+        maak('span', { class: 'ov-wijzig', tekst: 'Wijzigen' })));
+    });
+    tekstvakken(tak.id).forEach(function (t) {
+      vak.append(maak('button', { type: 'button', class: 'ov-wie',
+        onclick: function () { bhOpen({ soort: 'vak', id: t.id, bestond: true, plek: t.plek, titel: t.titel || '', tekst: t.tekst }); } },
+        maak('span', { class: 'pn' }, t.titel || t.tekst.slice(0, 40),
+          maak('span', { class: 'pp', tekst: 'tekstvak · ' + (t.plek === 'alle' ? 'bij alle dagen' : 'alleen bij deze dag') })),
+        maak('span', { class: 'ov-wijzig', tekst: 'Wijzigen' })));
+    });
+    vak.append(maak('button', { type: 'button', class: 'link ov-nieuw', tekst: 'Tekstvak toevoegen',
+      onclick: function () {
+        var id = 'vak-' + (Date.now().toString(36) + Math.random().toString(36).slice(2, 8)).replace(/[^a-z0-9]/g, '');
+        bhOpen({ soort: 'vak', id: id, bestond: false, plek: tak.id, titel: '', tekst: '' });
+      } }));
+
+    // Opslag: hoeveel er staat, en opruimen
+    if (ov.beheer.opslag) {
+      vak.append(maak('h3', { class: 'dagkop', tekst: 'Opslag' }));
+      var lijst = maak('ul', { class: 'bh-opslag' });
+      ov.beheer.opslag.forEach(function (o) {
+        lijst.append(maak('li', null, maak('b', { tekst: o.blad }),
+          maak('span', { tekst: bhMeervoud(o.rijen, 'rij', 'rijen') + (o.oudste ? ' · oudste ' + kortDatum(o.oudste) + ' ' + o.oudste.slice(0, 4) : '') })));
+      });
+      vak.append(lijst);
+      vak.append(maak('button', { type: 'button', class: 'knop smal licht', tekst: 'Opruimen',
+        onclick: function () {
+          bhOpen({ soort: 'ruim', voor: iso(plus(new Date(), -365)), wat: { agenda: true, logboek: true, testen: false }, geteld: null });
+        } }));
+    }
+  }
+
+  // Een tekstvak met meer regels dat bijhoudt wat er staat.
+  function bhTekst(id, label, doel, sleutel, max, rijen) {
+    var e = maak('textarea', { id: id, rows: rijen, maxlength: max });
+    e.value = doel[sleutel] || '';
+    e.addEventListener('input', function () { doel[sleutel] = e.value; });
+    return [maak('label', { class: 'veld', for: id, tekst: label }), e];
+  }
+
+  function tekenBhForm() {
+    var w = bhForm, vak = $('#ov-uit');
+    var BH = B.beheer || {};
+    $('#ov-team').hidden = true;
+    $('#ov-weergave').hidden = true;
+    $('#ov-noot').textContent = '';
+    $('#ov-stand').textContent = '';
+    vak.textContent = '';
+    var form = maak('form', { class: 'sm', novalidate: true });
+    // Vanuit een formulier voor één begeleider of één code gaat 'terug' naar die lijst.
+    var onderToegang = w.soort === 'tgcode' || w.soort === 'tgwie';
+    form.append(maak('button', { type: 'button', class: 'link sm-terug',
+      tekst: onderToegang ? '‹ Terug naar begeleiders en codes' : w.soort === 'naam' ? '‹ Terug naar de spelers' : '‹ Terug naar beheer',
+      onclick: onderToegang ? function () { tgLijst(w.data); } : bhSluit }));
+    function fout() { return maak('p', { class: 'wie-fout', role: 'alert', hidden: !w.fout, tekst: w.fout }); }
+    function opslaan(tekst) { return maak('button', { type: 'submit', class: 'knop vol', disabled: w.bezig, tekst: w.bezig ? 'Even opslaan…' : tekst || 'Opslaan' }); }
+    function voegToe(paar) { form.append(paar[0], paar[1]); }
+
+    if (w.soort === 'stap') {
+      var heeftDoel = String(w.stap.dan || '').indexOf('{doel}') >= 0;
+      form.append(maak('h3', { class: 'sm-titel', tekst: w.tak.naam + ' · ' + w.stap.wanneer }));
+      voegToe(bhTekst('bh-als', 'Als', w, 'als', 500, 2));
+      voegToe(bhTekst('bh-dan', 'Dan', w, 'dan', 500, 4));
+      if (heeftDoel && BH.doelHulp) form.append(maak('p', { class: 'hulp', tekst: BH.doelHulp }));
+      voegToe(bhTekst('bh-waarom', 'Waarom?', w, 'waarom', 500, 6));
+      if (BH.stapLet) form.append(maak('p', { class: 'klein', tekst: BH.stapLet }));
+      form.append(fout(), opslaan());
+      if (['als', 'dan', 'waarom'].some(function (v) { return !!aangepast(w.tak.id, w.stap.id, v); })) {
+        form.append(maak('button', { type: 'button', class: 'knop tekst vol', disabled: w.bezig, tekst: 'Terug naar de tekst uit de app',
+          onclick: function () {
+            if (window.confirm('De eigen tekst bij dit moment weghalen? Dan staat de tekst uit de app er weer.')) bewaarStap(true);
+          } }));
+      }
+      form.addEventListener('submit', function (ev) { ev.preventDefault(); bewaarStap(false); });
+    } else if (w.soort === 'vak') {
+      form.append(maak('h3', { class: 'sm-titel', tekst: w.bestond ? 'Tekstvak wijzigen' : 'Tekstvak toevoegen' }));
+      var titel = maak('input', { type: 'text', id: 'bh-titel', maxlength: 60, autocomplete: 'off', value: w.titel });
+      titel.addEventListener('input', function () { w.titel = titel.value; });
+      form.append(maak('label', { class: 'veld', for: 'bh-titel', tekst: 'Titel (mag leeg blijven)' }), titel);
+      voegToe(bhTekst('bh-tekst', 'Tekst', w, 'tekst', 600, 6));
+      form.append(maak('p', { class: 'veld', id: 'bh-plek-label', tekst: 'Bij welke dag' }));
+      var plekken = maak('div', { class: 'teamkeus', role: 'group', 'aria-labelledby': 'bh-plek-label' });
+      [{ id: 'alle', naam: 'Alle dagen' }].concat(alleTakken()).forEach(function (t) {
+        plekken.append(maak('button', { type: 'button', class: 'chip', 'aria-pressed': String(w.plek === t.id), tekst: t.naam,
+          onclick: function () { w.plek = t.id; tekenBhForm(); } }));
+      });
+      form.append(plekken);
+      if (BH.vakLet) form.append(maak('p', { class: 'klein', tekst: BH.vakLet }));
+      form.append(fout(), opslaan());
+      if (w.bestond) {
+        form.append(maak('button', { type: 'button', class: 'knop tekst vol', disabled: w.bezig, tekst: 'Tekstvak weghalen',
+          onclick: function () { if (window.confirm('Dit tekstvak weghalen?')) bewaarVak(true); } }));
+      }
+      form.addEventListener('submit', function (ev) { ev.preventDefault(); bewaarVak(false); });
+    } else if (w.soort === 'vast') {
+      form.append(maak('h3', { class: 'sm-titel', tekst: 'Vaste trainingen' }));
+      w.lijst.forEach(function (v, i) {
+        var nr = i + 1;
+        var blok = maak('div', { class: 'sm-dag bh-vast' });
+        var dagen = maak('div', { class: 'teamkeus bh-week', role: 'group', 'aria-label': 'Dag van training ' + nr });
+        DAGEN.forEach(function (d) {
+          dagen.append(maak('button', { type: 'button', class: 'chip', 'aria-pressed': String(v.dag === d), tekst: d,
+            onclick: function () { v.dag = d; tekenBhForm(); } }));
+        });
+        var tijd = maak('input', { type: 'time', id: 'bh-vt-' + i, value: v.tijd });
+        tijd.addEventListener('change', function () { v.tijd = tijd.value; });
+        var wat = maak('input', { type: 'text', id: 'bh-vn-' + i, maxlength: 30, autocomplete: 'off', value: v.naam });
+        wat.addEventListener('input', function () { v.naam = wat.value; });
+        var teams = maak('div', { class: 'teamkeus', role: 'group', 'aria-label': 'Team van training ' + nr });
+        [['', 'Beide teams'], ['1', 'Team 1'], ['2', 'Team 2']].forEach(function (k) {
+          teams.append(maak('button', { type: 'button', class: 'chip', 'aria-pressed': String(v.team === k[0]), tekst: k[1],
+            onclick: function () { v.team = k[0]; tekenBhForm(); } }));
+        });
+        blok.append(dagen,
+          maak('label', { class: 'veld', for: 'bh-vt-' + i, tekst: 'Begint om' }), tijd,
+          maak('label', { class: 'veld', for: 'bh-vn-' + i, tekst: 'Wat' }), wat,
+          teams,
+          maak('button', { type: 'button', class: 'link sm-weg', tekst: 'Weghalen',
+            onclick: function () { w.lijst.splice(i, 1); tekenBhForm(); } }));
+        form.append(blok);
+      });
+      if (!w.lijst.length) form.append(maak('p', { class: 'klein', tekst: 'Er staan geen vaste trainingen.' }));
+      if (w.lijst.length < 14) {
+        form.append(maak('button', { type: 'button', class: 'link sm-erbij', tekst: '+ Training',
+          onclick: function () { w.lijst.push({ dag: '', tijd: '20:30', naam: 'Teamtraining', team: '' }); tekenBhForm(); } }));
+      }
+      if (BH.vastLet) form.append(maak('p', { class: 'klein', tekst: BH.vastLet }));
+      form.append(fout(), opslaan());
+      form.addEventListener('submit', function (ev) { ev.preventDefault(); bewaarVast(); });
+    } else if (w.soort === 'naam') {
+      form.append(maak('h3', { class: 'sm-titel', tekst: 'Naam herstellen' }));
+      form.append(maak('p', { class: 'klein' }, 'Staat nu als ', maak('b', { tekst: w.van }), '.'));
+      // De namen die er al staan als voorstel: kiezen is samenvoegen.
+      var namenLijst = maak('datalist', { id: 'bh-namen' });
+      nmAnderen(w.van).forEach(function (n) { namenLijst.append(maak('option', { value: n })); });
+      var goed = maak('input', { type: 'text', id: 'bh-naar', maxlength: 30, autocomplete: 'off', list: 'bh-namen', value: w.naar });
+      goed.addEventListener('input', function () {
+        w.naar = goed.value;
+        if (!w.geteld) return;
+        // Een andere naam: wat er geteld is klopt niet meer.
+        w.geteld = null;
+        tekenBhForm();
+        var veld = $('#bh-naar');
+        veld.focus();
+        veld.setSelectionRange(veld.value.length, veld.value.length);
+      });
+      form.append(maak('label', { class: 'veld', for: 'bh-naar', tekst: 'Goede naam' }), goed, namenLijst);
+      if (BH.naamHulp) form.append(maak('p', { class: 'hulp', tekst: BH.naamHulp }));
+      if (BH.naamLet) form.append(maak('p', { class: 'klein', tekst: BH.naamLet }));
+      form.append(fout());
+      if (w.geteld) {
+        var nm = w.geteld, naarNaam = nettoNaam(w.naar || '');
+        var mee = [];
+        if (nm.logboek) mee.push(bhMeervoud(nm.logboek, 'logregel', 'logregels'));
+        if (nm.testen) mee.push(bhMeervoud(nm.testen, 'testuitslag', 'testuitslagen'));
+        if (nm.reacties) mee.push(bhMeervoud(nm.reacties, 'aanmelding', 'aanmeldingen'));
+        if (nm.agenda) mee.push(bhMeervoud(nm.agenda, 'voorgesteld moment', 'voorgestelde momenten'));
+        if (nm.schema) mee.push('een eigen schema');
+        var iets = mee.length > 0 || nm.schemaWeg > 0;
+        var zinnen = [mee.length ? 'Dit komt onder ' + naarNaam + ': ' + mee.join(', ') + '.' : iets ? '' : 'Onder ' + w.van + ' staat niets om over te zetten.'];
+        if (iets && nm.bestaat) zinnen.push(naarNaam + ' staat er al: de twee worden één speler. Dat is niet terug te draaien.');
+        if (nm.dubbel) zinnen.push('Bij ' + bhMeervoud(nm.dubbel, 'moment', 'momenten') + ' staan ze allebei: de laatste aanmelding blijft.');
+        if (nm.schemaWeg) zinnen.push('Beide hebben een eigen schema: dat van ' + naarNaam + ' blijft, dat van ' + w.van + ' vervalt.');
+        form.append(maak('p', { class: 'bh-tel', role: 'status', tekst: zinnen.filter(Boolean).join(' ') }));
+        if (iets) {
+          form.append(maak('button', { type: 'button', class: 'knop vol', disabled: w.bezig,
+            tekst: w.bezig ? 'Even opslaan…' : nm.bestaat ? 'Nu samenvoegen' : 'Nu wijzigen',
+            onclick: function () {
+              if (!nm.bestaat || window.confirm(w.van + ' en ' + naarNaam + ' samenvoegen tot één speler? Dit kan niet ongedaan worden gemaakt.')) bewaarNaam(true);
+            } }));
+        }
+      } else {
+        form.append(opslaan('Tel wat er meegaat'));
+      }
+      form.addEventListener('submit', function (ev) { ev.preventDefault(); if (!w.geteld) bewaarNaam(false); });
+    } else if (w.soort === 'toegang') {
+      form.append(maak('h3', { class: 'sm-titel', tekst: 'Begeleiders en codes' }));
+      form.append(fout());
+      if (!w.data) {
+        if (!w.fout) form.append(maak('p', { class: 'klein', role: 'status', tekst: 'De codes worden opgehaald.' }));
+      } else {
+        form.append(maak('h3', { class: 'dagkop', tekst: 'Begeleiders met een eigen code' }));
+        w.data.begeleiders.forEach(function (p) {
+          var onder = [p.rol, p.team ? 'team ' + p.team : 'beide teams', p.code ? '' : 'nog geen code', p.zelf ? 'dit ben jij' : ''].filter(Boolean).join(' · ');
+          form.append(maak('button', { type: 'button', class: 'ov-wie', onclick: function () { tgWie(p); } },
+            maak('span', { class: 'pn' }, p.naam || 'Zonder naam', maak('span', { class: 'pp', tekst: onder })),
+            maak('span', { class: 'ov-wijzig', tekst: 'Wijzigen' })));
+        });
+        if (!w.data.begeleiders.length) form.append(maak('p', { class: 'klein', tekst: 'Nog niemand heeft een eigen code.' }));
+        form.append(maak('button', { type: 'button', class: 'link ov-nieuw', tekst: 'Begeleider toevoegen', onclick: function () { tgWie(null); } }));
+        form.append(maak('h3', { class: 'dagkop', tekst: 'Codes' }));
+        w.data.codes.forEach(function (c) {
+          if (!TGCODES[c.id]) return;
+          form.append(maak('button', { type: 'button', class: 'ov-wie',
+            onclick: function () { bhOpen({ soort: 'tgcode', data: w.data, welke: c.id, was: c.waarde, waarde: c.waarde }); } },
+            maak('span', { class: 'pn' }, TGCODES[c.id].kop, maak('span', { class: 'pp' + (c.waarde ? ' bh-code' : ''), tekst: c.waarde || 'niet in gebruik' })),
+            maak('span', { class: 'ov-wijzig', tekst: 'Wijzigen' })));
+        });
+      }
+      form.addEventListener('submit', function (ev) { ev.preventDefault(); });
+    } else if (w.soort === 'tgcode') {
+      var soortCode = TGCODES[w.welke];
+      form.append(maak('h3', { class: 'sm-titel', tekst: soortCode.kop }));
+      var code = maak('input', { type: 'text', id: 'bh-code', maxlength: 40, autocomplete: 'off', autocapitalize: 'off', spellcheck: 'false', value: w.waarde });
+      code.addEventListener('input', function () { w.waarde = code.value; });
+      form.append(maak('label', { class: 'veld', for: 'bh-code', tekst: 'Code' }), code);
+      var codeLet = soortCode.team ? BH.teamcodeLet : BH.gedeeldLet;
+      if (codeLet) form.append(maak('p', { class: 'klein', tekst: codeLet }));
+      if (w.welke === 'begeleider' && BH.algemeenLet) form.append(maak('p', { class: 'klein', tekst: BH.algemeenLet }));
+      form.append(fout(), opslaan());
+      form.addEventListener('submit', function (ev) { ev.preventDefault(); bewaarTgCode(); });
+    } else if (w.soort === 'tgwie') {
+      form.append(maak('h3', { class: 'sm-titel', tekst: w.rij ? 'Begeleider wijzigen' : 'Begeleider toevoegen' }));
+      var wieNaam = maak('input', { type: 'text', id: 'bh-wie', maxlength: 30, autocomplete: 'off', value: w.naam });
+      wieNaam.addEventListener('input', function () { w.naam = wieNaam.value; });
+      form.append(maak('label', { class: 'veld', for: 'bh-wie', tekst: 'Naam' }), wieNaam);
+      var wieRol = maak('input', { type: 'text', id: 'bh-rol', maxlength: 30, autocomplete: 'off', placeholder: 'bijvoorbeeld fysio', value: w.rol });
+      wieRol.addEventListener('input', function () { w.rol = wieRol.value; });
+      form.append(maak('label', { class: 'veld', for: 'bh-rol', tekst: 'Rol (mag leeg blijven)' }), wieRol);
+      form.append(maak('p', { class: 'veld', id: 'bh-wieteam-label', tekst: 'Welk team' }));
+      var wieTeams = maak('div', { class: 'teamkeus', role: 'group', 'aria-labelledby': 'bh-wieteam-label' });
+      [['1', 'Team 1'], ['2', 'Team 2'], ['', 'Beide teams']].forEach(function (k) {
+        wieTeams.append(maak('button', { type: 'button', class: 'chip', 'aria-pressed': String(w.team === k[0]), tekst: k[1],
+          onclick: function () { w.team = k[0]; tekenBhForm(); } }));
+      });
+      form.append(wieTeams);
+      var wieCode = maak('input', { type: 'text', id: 'bh-wiecode', maxlength: 40, autocomplete: 'off', autocapitalize: 'off', spellcheck: 'false',
+        'aria-describedby': 'bh-wiecode-hulp', value: w.waarde });
+      wieCode.addEventListener('input', function () { w.waarde = wieCode.value; });
+      form.append(maak('label', { class: 'veld', for: 'bh-wiecode', tekst: w.heeftCode ? 'Nieuwe code (leeg = de code blijft)' : 'Eigen code' }), wieCode);
+      form.append(maak('p', { class: 'hulp', id: 'bh-wiecode-hulp', tekst: BH.wieCode || '' }));
+      if (BH.wieLet) form.append(maak('p', { class: 'klein', tekst: BH.wieLet }));
+      form.append(fout(), opslaan());
+      if (w.rij && !w.zelf) {
+        form.append(maak('button', { type: 'button', class: 'knop tekst vol', disabled: w.bezig, tekst: 'Begeleider weghalen',
+          onclick: function () {
+            if (window.confirm((w.was || 'Deze begeleider') + ' weghalen? Die code werkt daarna niet meer.')) bewaarTgWie(true);
+          } }));
+      }
+      form.addEventListener('submit', function (ev) { ev.preventDefault(); bewaarTgWie(false); });
+    } else {
+      form.append(maak('h3', { class: 'sm-titel', tekst: 'Opruimen' }));
+      // Wat korter dan dertig dagen geleden is, neemt de opslag niet aan (zie OPRUIMEN_VANAF in Code.gs).
+      var datum = maak('input', { type: 'date', id: 'bh-voor', max: iso(plus(new Date(), -30)), value: w.voor });
+      datum.addEventListener('change', function () { w.voor = datum.value; w.geteld = null; tekenBhForm(); });
+      form.append(maak('label', { class: 'veld', for: 'bh-voor', tekst: 'Alles van voor' }), datum);
+      [['agenda', 'Agenda: momenten en aanmeldingen'], ['logboek', 'Logboek'], ['testen', 'Testen']].forEach(function (k) {
+        var vink = maak('input', { type: 'checkbox' });
+        vink.checked = !!w.wat[k[0]];
+        vink.addEventListener('change', function () { w.wat[k[0]] = vink.checked; w.geteld = null; tekenBhForm(); });
+        form.append(maak('label', { class: 'vink' }, vink, k[1]));
+      });
+      if (BH.ruimLet) form.append(maak('p', { class: 'klein', tekst: BH.ruimLet }));
+      form.append(fout());
+      if (w.geteld) {
+        var g = w.geteld, totaal = g.agenda + g.reacties + g.logboek + g.testen;
+        var delen = [];
+        if (w.wat.agenda) delen.push(bhMeervoud(g.agenda, 'moment', 'momenten') + ' met ' + bhMeervoud(g.reacties, 'aanmelding', 'aanmeldingen'));
+        if (w.wat.logboek) delen.push(bhMeervoud(g.logboek, 'logregel', 'logregels'));
+        if (w.wat.testen) delen.push(bhMeervoud(g.testen, 'testuitslag', 'testuitslagen'));
+        form.append(maak('p', { class: 'bh-tel', role: 'status', tekst: totaal ? 'Dit gaat weg: ' + delen.join(', ') + '.' : 'Er is niets van voor die datum.' }));
+        if (totaal) {
+          form.append(maak('button', { type: 'button', class: 'knop vol', disabled: w.bezig, tekst: w.bezig ? 'Even opruimen…' : 'Nu weghalen',
+            onclick: function () {
+              if (window.confirm('Weghalen wat ouder is dan ' + kortDatum(w.voor) + ' ' + w.voor.slice(0, 4) + '? Dit kan niet ongedaan worden gemaakt.')) ruimOp(true);
+            } }));
+        }
+      } else {
+        form.append(opslaan('Tel wat er weggaat'));
+      }
+      form.addEventListener('submit', function (ev) { ev.preventDefault(); if (!w.geteld) ruimOp(false); });
+    }
+    vak.append(form);
+  }
+
+  function bhFout(tekst) {
+    bhForm.bezig = false;
+    bhForm.fout = tekst;
+    tekenBhForm();
+  }
+  function bhBezig() {
+    bhForm.bezig = true;
+    bhForm.fout = '';
+    tekenBhForm();
+  }
+
+  // ---------- Beheer: de vaste trainingen van de week ----------
+
+  function bewaarVast() {
+    var w = bhForm, lijst = [];
+    for (var i = 0; i < w.lijst.length; i++) {
+      var v = w.lijst[i];
+      if (!v.dag) { bhFout('Kies bij elke training een dag.'); return; }
+      if (!/^\d{2}:\d{2}$/.test(v.tijd)) { bhFout('Vul bij elke training een tijd in.'); return; }
+      lijst.push({ dag: v.dag, tijd: v.tijd, naam: String(v.naam || '').trim(), team: v.team || '' });
+    }
+    if (!lijst.length && !window.confirm('Alle vaste trainingen weghalen? De kalender kleurt dan geen dagen meer.')) return;
+    bhBezig();
+    vraag({ soort: 'vast-zet', vast: lijst }).then(function (a) {
+      // Het antwoord is de agenda met de nieuwe vaste trainingen: de kalender gaat meteen mee.
+      var stand = onthoud(a);
+      ov.vast = stand.vast;
+      tekenAlles(stand);
+      if (bhForm !== w) return;
+      bhForm = null;
+      tekenOv();
+      meld('Opgeslagen');
+    }).catch(function (f) {
+      if (bhForm === w) bhFout(f && f.fout === 'invoer' ? (B.beheer || {}).oud || foutTekst(f) : foutTekst(f));
+    });
+  }
+
+  // ---------- De naam van een speler herstellen ----------
+  //
+  // Vanuit de lijst met spelers. Spelers worden aan hun naam herkend: een tikfout geeft een
+  // tweede speler. De begeleider zet alles van de ene naam onder de andere; de opslag onthoudt
+  // de oude naam, zodat de telefoon van de speler de goede overneemt (zie vraag hierboven).
+
+  // De andere spelers die deze begeleider ziet, op alfabet.
+  function nmAnderen(van) {
+    var gezien = {}, uit = [];
+    Object.keys(ov.regels).concat(Object.keys(ov.testen), ov.spelers.map(function (x) { return x.naam; })).forEach(function (n) {
+      if (n === van || gezien[n] === true) return;
+      gezien[n] = true;
+      uit.push(n);
+    });
+    return uit.sort(function (x, y) { return x.localeCompare(y, 'nl'); });
+  }
+
+  // echt = false: alleen tellen wat er meegaat.
+  function bewaarNaam(echt) {
+    var w = bhForm, naar = nettoNaam(w.naar || '');
+    if (!naar || naar in {}) { bhFout('Vul de goede naam in.'); return; }
+    if (naar === w.van) { bhFout('Dat is de naam die er al staat.'); return; }
+    if (naar.toLowerCase() === 'hele team') { bhFout('Die naam kan niet.'); return; }
+    bhBezig();
+    vraag({ soort: 'speler-naam', van: w.van, naar: naar, echt: echt }).then(function (a) {
+      if (bhForm !== w) return;
+      if (!echt) {
+        w.bezig = false;
+        w.geteld = a.hernoemd || {};
+        tekenBhForm();
+        return;
+      }
+      // Het overzicht komt uit dezelfde rijen: opnieuw ophalen, met de speler open onder zijn goede naam.
+      bhForm = null;
+      delete ovOpen[w.van];
+      ovOpen[naar] = true;
+      meld('Naam hersteld');
+      tekenOverzicht();
+    }).catch(function (f) {
+      // Een script van voor december 2026 kent deze vraag niet.
+      if (bhForm === w) bhFout(f && f.fout === 'invoer' ? (B.beheer || {}).oud || foutTekst(f) : foutTekst(f));
+    });
+  }
+
+  // ---------- Beheer: begeleiders en codes ----------
+  //
+  // Voor wie beide teams begeleidt. De lijst komt pas uit de opslag als iemand hem opent en
+  // staat alleen in het geheugen van dit scherm, niet op het toestel. De eigen code van een
+  // begeleider komt nooit terug uit de opslag: je kunt alleen een nieuwe geven.
+
+  var TGCODES = {
+    team1: { kop: 'Teamcode team 1', team: '1' },
+    team2: { kop: 'Teamcode team 2', team: '2' },
+    begeleider: { kop: 'Begeleiderscode voor beide teams' },
+    begeleider1: { kop: 'Begeleiderscode team 1' },
+    begeleider2: { kop: 'Begeleiderscode team 2' }
+  };
+
+  // De lijst tonen; zonder gegevens (de eerste keer, of als de lijst niet meer klopt) eerst ophalen.
+  function tgLijst(data) {
+    var w = { soort: 'toegang', data: data || null };
+    bhOpen(w);
+    if (w.data) return;
+    vraag({ soort: 'toegang' }).then(function (a) {
+      if (bhForm !== w) return;
+      w.data = a.toegang || { codes: [], begeleiders: [] };
+      tekenBhForm();
+    }).catch(function (f) {
+      // Een script van voor december 2026 kent deze vraag niet.
+      if (bhForm === w) bhFout(f && f.fout === 'invoer' ? (B.beheer || {}).oud || foutTekst(f) : foutTekst(f));
+    });
+  }
+
+  // p = de begeleider uit de lijst, of null voor een nieuwe. Bij een nieuwe is er nog geen
+  // team gekozen: 'beide teams' geeft ook het beheer en hoort geen voorkeuze te zijn.
+  function tgWie(p) {
+    var data = bhForm.data;
+    bhOpen(p ? { soort: 'tgwie', data: data, rij: p.rij, was: p.naam, naam: p.naam, rol: p.rol, team: p.team, waarde: '', heeftCode: p.code, zelf: p.zelf }
+      : { soort: 'tgwie', data: data, rij: 0, was: '', naam: '', rol: '', team: null, waarde: '', heeftCode: false, zelf: false });
+  }
+
+  // Dezelfde regels als codeVan in koppeling/Code.gs.
+  function tgCodeMis(s, min) {
+    return s.length < min || s.length > 40 || /^[=+\-@]/.test(s) || /[\u0000-\u001f\u007f]/.test(s);
+  }
+  function tgCodeFout(min) { return ((B.beheer || {}).codeFout || 'Die code kan niet.').replace('{min}', min); }
+
+  function tgFout(f) {
+    var BH = B.beheer || {}, soort = f && f.fout;
+    return soort === 'dubbel' ? BH.dubbelFout || 'Die code is al in gebruik.'
+      : soort === 'zelf' ? BH.zelfFout || 'Dit kan niet.'
+      : soort === 'veranderd' ? BH.veranderdFout || 'De lijst is intussen veranderd.'
+      : foutTekst(f);
+  }
+
+  function tgKlaar(w, a, tekst) {
+    // Wie zijn eigen teamcode of begeleiderscode wijzigde, gaat verder met de nieuwe.
+    if (ik && (a.code || a.bcode)) {
+      if (a.code) ik.code = a.code;
+      if (a.bcode) ik.bcode = a.bcode;
+      bewaar(WSLEUTEL, ik);
+    }
+    if (bhForm !== w) return;
+    tgLijst(a.toegang || null);
+    meld(tekst);
+  }
+  function tgMislukt(w, f) {
+    if (bhForm !== w) return;
+    // De lijst klopt niet meer: 'terug' haalt hem opnieuw op.
+    if (f && f.fout === 'veranderd') w.data = null;
+    bhFout(tgFout(f));
+  }
+
+  function bewaarTgCode() {
+    var w = bhForm, soortCode = TGCODES[w.welke];
+    var waarde = String(w.waarde || '').trim(), min = soortCode.team ? 4 : 6;
+    if (waarde === w.was) { tgLijst(w.data); return; }
+    if (!waarde && soortCode.team) { bhFout('Vul een code in.'); return; }
+    if (waarde && tgCodeMis(waarde, min)) { bhFout(tgCodeFout(min)); return; }
+    // Een code die al in gebruik is: eerst vragen, want anderen moeten daarna de nieuwe invullen.
+    var vraagTekst = soortCode.team ? 'De teamcode van team ' + soortCode.team + ' wijzigen? Alle spelers van dat team moeten daarna de nieuwe code invullen.'
+      : waarde ? soortCode.kop + ' wijzigen? Wie de oude code gebruikt, moet daarna de nieuwe invullen.'
+      : soortCode.kop + ' uitzetten? Wie deze code gebruikt, kan daarna niet meer bij het overzicht.';
+    if (w.was && !window.confirm(vraagTekst)) return;
+    bhBezig();
+    vraag({ soort: 'toegang-zet', wat: 'code', welke: w.welke, waarde: waarde })
+      .then(function (a) { tgKlaar(w, a, waarde ? 'Code opgeslagen' : 'Code uitgezet'); })
+      .catch(function (f) { tgMislukt(w, f); });
+  }
+
+  function bewaarTgWie(weg) {
+    var w = bhForm;
+    // De naam van de begeleider gaat mee als 'wie': 'naam' is in elk bericht de afzender.
+    var bericht = { soort: 'toegang-zet', wat: weg ? 'begeleider-weg' : 'begeleider', was: w.was };
+    if (w.rij) bericht.rij = w.rij;
+    if (!weg) {
+      var naam = nettoNaam(w.naam || ''), waarde = String(w.waarde || '').trim();
+      if (!naam) { bhFout('Vul een naam in.'); return; }
+      if (w.team == null) { bhFout('Kies een team.'); return; }
+      if (!waarde && !w.heeftCode) { bhFout('Vul een code in.'); return; }
+      if (waarde && tgCodeMis(waarde, 6)) { bhFout(tgCodeFout(6)); return; }
+      bericht.wie = naam;
+      bericht.rol = String(w.rol || '').trim();
+      bericht.team = w.team;
+      bericht.waarde = waarde;
+    }
+    bhBezig();
+    vraag(bericht)
+      .then(function (a) { tgKlaar(w, a, weg ? 'Begeleider weggehaald' : w.rij ? 'Opgeslagen' : 'Begeleider toegevoegd'); })
+      .catch(function (f) { tgMislukt(w, f); });
+  }
+
+  // De drie teksten van een moment: alleen wat anders is dan de tekst uit de app wordt bewaard.
+  function bewaarStap(weg) {
+    var w = bhForm, BH = B.beheer || {};
+    var velden = ['als', 'dan', 'waarom'], werk = [];
+    for (var i = 0; i < velden.length; i++) {
+      var v = velden[i];
+      var nieuw = weg ? '' : String(w[v] || '').replace(/\s+/g, ' ').trim();
+      var uitApp = String(w.stap[v] || '');
+      if (!weg && v !== 'waarom' && !nieuw) { bhFout('Vul bij ‘' + v + '’ een tekst in.'); return; }
+      if (!weg && v === 'dan' && uitApp.indexOf('{doel}') >= 0 && nieuw.indexOf('{doel}') < 0) { bhFout(BH.doelFout || 'Laat {doel} staan.'); return; }
+      // Gelijk aan de tekst uit de app (of leeg): dan hoeft er niets eigens te staan.
+      var bewaar_ = nieuw === uitApp ? '' : nieuw;
+      if (bewaar_ !== aangepast(w.tak.id, w.stap.id, v)) werk.push({ id: 'stap/' + w.tak.id + '/' + w.stap.id + '/' + v, tekst: bewaar_ });
+    }
+    if (!werk.length) { bhSluit(); return; }
+    bhBezig();
+    var laatste = null;
+    werk.reduce(function (keten, t) {
+      return keten.then(function () { return vraag({ soort: 'tekst-zet', tekstsoort: 'stap', id: t.id, tekst: t.tekst }); })
+        .then(function (a) { laatste = a; });
+    }, Promise.resolve()).then(function () {
+      if (bhForm !== w) return;
+      bhForm = null;
+      if (laatste) zetTeksten(laatste.teksten);
+      tekenOv();
+      meld(weg ? 'De tekst uit de app staat er weer' : 'Opgeslagen');
+    }).catch(function (f) {
+      // Een deel kan al bewaard zijn: de laatste stand ophalen, zodat het scherm klopt.
+      if (laatste) zetTeksten(laatste.teksten);
+      if (bhForm === w) bhFout(foutTekst(f));
+    });
+  }
+
+  function bewaarVak(weg) {
+    var w = bhForm;
+    var tekst = weg ? '' : String(w.tekst || '').trim();
+    if (!weg && !tekst) { bhFout('Typ een tekst.'); return; }
+    bhBezig();
+    vraag({ soort: 'tekst-zet', tekstsoort: 'vak', id: w.id, plek: w.plek, titel: String(w.titel || '').trim(), tekst: tekst }).then(function (a) {
+      if (bhForm !== w) return;
+      bhForm = null;
+      if (w.plek !== 'alle') bhTak = w.plek;
+      zetTeksten(a.teksten);
+      tekenOv();
+      meld(weg ? 'Tekstvak weggehaald' : 'Opgeslagen');
+    }).catch(function (f) { if (bhForm === w) bhFout(foutTekst(f)); });
+  }
+
+  // echt = false: alleen tellen wat er weg zou gaan.
+  function ruimOp(echt) {
+    var w = bhForm;
+    var wat = Object.keys(w.wat).filter(function (k) { return w.wat[k]; });
+    if (!w.voor) { bhFout('Kies een datum.'); return; }
+    if (!wat.length) { bhFout('Vink aan wat er opgeruimd moet worden.'); return; }
+    bhBezig();
+    vraag({ soort: 'opruimen', voor: w.voor, wat: wat, echt: echt }).then(function (a) {
+      if (bhForm !== w) return;
+      if (a.beheer) ov.beheer = a.beheer;
+      if (!echt) {
+        w.bezig = false;
+        w.geteld = a.opgeruimd || { agenda: 0, reacties: 0, logboek: 0, testen: 0 };
+        tekenBhForm();
+        return;
+      }
+      // Het overzicht van spelers en trainingen komt uit dezelfde rijen: opnieuw ophalen.
+      bhForm = null;
+      meld('Opgeruimd');
+      tekenOverzicht();
+    }).catch(function (f) {
+      if (bhForm === w) bhFout(f && f.fout === 'invoer' ? 'Kies een datum van minstens dertig dagen geleden.' : foutTekst(f));
+    });
+  }
+
+  // ---------- Het formulier ----------
+  //
+  // ovBewerk = { voor: 'team' of 'speler', speler, team ('1', '2' of bij een teamschema ook
+  // 'beide'), nieuw, bestond, noot, tot, dagen: [{ id, naam, oefeningen: [{ id, naam,
+  // dosering, opmerking }] }], terug, fout, bezig }. De velden schrijven wat er getypt wordt
+  // meteen in ovBewerk, zodat opnieuw tekenen niets kwijtraakt.
+
+  var smNr = 0;
+  function smId() { return 'sm' + (smNr++); }
+  function smOefening(o) { return { id: smId(), naam: (o && o.naam) || '', dosering: (o && o.dosering) || '', opmerking: (o && o.opmerking) || '' }; }
+  function smDagen(dagen) {
+    return dagen.map(function (d) { return { id: smId(), naam: d.naam, oefeningen: d.oefeningen.map(smOefening) }; });
+  }
+  function smTeams(w) { return w.team === 'beide' ? ['1', '2'] : [w.team]; }
+
+  // voor = 'team': het schema van dat team, om te beginnen zoals het er nu staat.
+  // voor = 'speler': een eigen schema, om te beginnen leeg; zonder naam vraagt het formulier
+  // ook de naam en het team.
+  function openSchemaMaker(voor, naam, team) {
+    var vast = ov.bteam === '1' || ov.bteam === '2' ? ov.bteam : '';
+    team = vast || team || ovTeam || '';
+    var sch = voor === 'team' ? teamSchemaVan(team) : naam ? schemaVanSpeler(naam, team) : null;
+    var dagen = sch && sch.regels.length ? smDagen(schemaDagen(sch))
+      : voor === 'team' ? smDagen(appDagen())
+      : [{ id: smId(), naam: 'Dag 1', oefeningen: [smOefening()] }];
+    ovBewerk = { voor: voor, speler: naam || '', team: team, nieuw: voor === 'speler' && !naam, bestond: !!sch,
+      noot: sch ? sch.noot || '' : '', tot: sch && !schemaVerlopen(sch) ? sch.tot || '' : '',
+      dagen: dagen, terug: ovWeergave, fout: '', bezig: false };
+    tekenOv();
+    $('#k-overzicht').scrollIntoView({ behavior: rustig ? 'auto' : 'smooth', block: 'start' });
+  }
+
+  function sluitSchemaMaker() {
+    ovBewerk = null;
+    tekenOv();
+  }
+
+  // Een tekstveld dat bijhoudt wat er staat.
+  function smVeld(label, doel, sleutel, max, tip, klas) {
+    var e = maak('input', { type: 'text', class: klas || null, maxlength: max, placeholder: tip || null, 'aria-label': label, autocomplete: 'off', value: doel[sleutel] || '' });
+    e.addEventListener('input', function () { doel[sleutel] = e.value; });
+    return e;
+  }
+
+  function tekenSchemaMaker() {
+    var w = ovBewerk, vak = $('#ov-uit');
+    var T2 = B.eigenSchema || {};
+    var team = w.voor === 'team';
+    $('#ov-team').hidden = true;
+    $('#ov-weergave').hidden = true;
+    $('#ov-noot').textContent = '';
+    $('#ov-stand').textContent = '';
+    vak.textContent = '';
+
+    function opnieuw(focusOp) {
+      tekenSchemaMaker();
+      var e = focusOp ? $(focusOp) : null;
+      if (e) { e.focus(); if (e.select && /^Dag \d+$/.test(e.value)) e.select(); }
+    }
+
+    var form = maak('form', { class: 'sm', novalidate: true });
+    form.addEventListener('submit', function (ev) { ev.preventDefault(); bewaarSchema(false); });
+    // Enter in een tekstveld gaat naar het volgende veld, niet naar opslaan.
+    form.addEventListener('keydown', function (ev) {
+      if (ev.key !== 'Enter' || !ev.target || ev.target.tagName !== 'INPUT' || ev.target.type !== 'text') return;
+      ev.preventDefault();
+      var velden = Array.prototype.slice.call(form.querySelectorAll('input[type="text"]'));
+      var volgende = velden[velden.indexOf(ev.target) + 1];
+      if (volgende) volgende.focus();
+    });
+    form.append(maak('button', { type: 'button', class: 'link sm-terug', tekst: '‹ Terug naar het overzicht', onclick: sluitSchemaMaker }));
+    form.append(maak('h3', { class: 'sm-titel' }, team ? 'Teamschema' : w.nieuw ? 'Schema voor een speler' : 'Schema van ' + w.speler,
+      (team ? ov.bteam !== 'beide' : !w.nieuw && ov.bteam === 'beide') && w.team ? teamLabel(w.team) : null));
+
+    if (team && ov.bteam === 'beide') {
+      var voorWie = maak('div', { class: 'teamkeus', role: 'group', 'aria-label': 'Voor welk team' });
+      [['1', 'Team 1'], ['2', 'Team 2'], ['beide', 'Beide teams']].forEach(function (k) {
+        voorWie.append(maak('button', { type: 'button', class: 'chip', 'aria-pressed': String(w.team === k[0]), tekst: k[1],
+          onclick: function () {
+            w.team = k[0];
+            w.bestond = smTeams(w).some(function (t) { return !!teamSchemaVan(t); });
+            opnieuw();
+          } }));
+      });
+      form.append(voorWie);
+    }
+    if (w.nieuw) {
+      var naamVeld = maak('input', { type: 'text', id: 'sm-speler', maxlength: 30, autocomplete: 'off', value: w.speler });
+      naamVeld.addEventListener('input', function () { w.speler = naamVeld.value; });
+      form.append(maak('label', { class: 'veld', for: 'sm-speler', tekst: 'Voornaam van de speler, zoals in de app' }), naamVeld);
+      if (ov.bteam === 'beide') {
+        var teams = maak('div', { class: 'teamkeus', role: 'group', 'aria-label': 'Team van de speler' });
+        ['1', '2'].forEach(function (t) {
+          teams.append(maak('button', { type: 'button', class: 'chip', 'aria-pressed': String(w.team === t), tekst: 'Team ' + t,
+            onclick: function () { w.team = t; opnieuw(); } }));
+        });
+        form.append(teams);
+      }
+    }
+
+    var noot = maak('input', { type: 'text', id: 'sm-noot', maxlength: 200, autocomplete: 'off', value: w.noot,
+      placeholder: team ? null : T2.nootTip || null });
+    noot.addEventListener('input', function () { w.noot = noot.value; });
+    form.append(maak('label', { class: 'veld', for: 'sm-noot',
+      tekst: team ? T2.teamNootVraag || 'Opmerking bij het schema (mag leeg blijven)' : T2.nootVraag || 'Waar moet de speler op letten?' }), noot);
+
+    if (!team) {
+      var tot = maak('input', { type: 'date', id: 'sm-tot', min: iso(new Date()), value: w.tot });
+      tot.addEventListener('change', function () { w.tot = tot.value; });
+      form.append(maak('label', { class: 'veld', for: 'sm-tot', tekst: 'Geldig tot en met (mag leeg blijven)' }), tot);
+    }
+
+    // Namen die de app al kent, als suggestie bij het typen. Een eigen naam mag altijd.
+    var bekend = {}, suggesties = maak('datalist', { id: 'sm-namen' });
+    alleOefeningen.forEach(function (o) { bekend[o.naam.toLowerCase()] = o.naam; });
+    (ov.schemas || []).forEach(function (s) { s.regels.forEach(function (r) { if (r.naam && !bekend[r.naam.toLowerCase()]) bekend[r.naam.toLowerCase()] = r.naam; }); });
+    Object.keys(bekend).sort().forEach(function (k) { suggesties.append(maak('option', { value: bekend[k] })); });
+    form.append(suggesties);
+
+    var leeg = w.dagen.every(function (d) { return d.oefeningen.every(function (o) { return !o.naam.trim(); }); });
+    if (!team && leeg) {
+      form.append(maak('button', { type: 'button', class: 'link sm-erbij', tekst: 'Begin met het teamschema',
+        onclick: function () { w.dagen = smDagen(dagenVanTeam(w.team)); opnieuw(); } }));
+    }
+
+    w.dagen.forEach(function (d, di) {
+      var blok = maak('div', { class: 'sm-dag', 'data-id': d.id });
+      blok.append(maak('div', { class: 'sm-dagkop' },
+        smVeld('Naam van dag ' + (di + 1), d, 'naam', 30, 'Naam van de dag', 'sm-dagnaam'),
+        w.dagen.length > 1 ? maak('button', { type: 'button', class: 'link sm-weg', tekst: 'Dag weghalen',
+          onclick: function () {
+            var gevuld = d.oefeningen.some(function (o) { return o.naam.trim(); });
+            if (gevuld && !window.confirm((d.naam.trim() || 'Deze dag') + ' weghalen, met de oefeningen erin?')) return;
+            w.dagen = w.dagen.filter(function (x) { return x !== d; });
+            opnieuw();
+          } }) : null));
+
+      var lijst = maak('ol', { class: 'sm-lijst' });
+      d.oefeningen.forEach(function (o, oi) {
+        var basis = uitBieb(o.naam);
+        var dos = smVeld('Sets en aantal bij oefening ' + (oi + 1), o, 'dosering', 40, basis ? doseringTekst(basis) : 'Sets × aantal');
+        var naam = smVeld('Oefening ' + (oi + 1) + ' van ' + (d.naam.trim() || 'dag ' + (di + 1)), o, 'naam', 40, 'Oefening', 'sm-oef');
+        naam.setAttribute('list', 'sm-namen');
+        // Kent de app de oefening, dan staat in het veld ernaast wat het schema van de app zegt.
+        naam.addEventListener('input', function () {
+          var b = uitBieb(o.naam);
+          dos.placeholder = b ? doseringTekst(b) : 'Sets × aantal';
+        });
+        lijst.append(maak('li', { class: 'sm-rij', 'data-id': o.id },
+          maak('span', { class: 'oef-nr', tekst: String(oi + 1) }),
+          naam,
+          maak('button', { type: 'button', class: 'sm-knop', 'aria-label': 'Oefening ' + (oi + 1) + ' weghalen', tekst: '×',
+            onclick: function () {
+              if (d.oefeningen.length > 1) d.oefeningen.splice(oi, 1);
+              else d.oefeningen = [smOefening()];
+              opnieuw();
+            } }),
+          maak('button', { type: 'button', class: 'sm-knop sm-op', disabled: oi === 0, 'aria-label': 'Oefening ' + (oi + 1) + ' een plek omhoog', tekst: '↑',
+            onclick: function () {
+              d.oefeningen.splice(oi - 1, 0, d.oefeningen.splice(oi, 1)[0]);
+              opnieuw('.sm-rij[data-id="' + o.id + '"] .sm-op:not([disabled]), .sm-rij[data-id="' + o.id + '"] .sm-oef');
+            } }),
+          maak('div', { class: 'sm-velden' }, dos, smVeld('Opmerking bij oefening ' + (oi + 1), o, 'opmerking', 160, 'Opmerking'))));
+      });
+      blok.append(lijst, maak('button', { type: 'button', class: 'link sm-erbij', tekst: '+ Oefening',
+        onclick: function () {
+          var erbij = smOefening();
+          d.oefeningen.push(erbij);
+          opnieuw('.sm-rij[data-id="' + erbij.id + '"] .sm-oef');
+        } }));
+      form.append(blok);
+    });
+
+    form.append(maak('button', { type: 'button', class: 'knop smal licht sm-dag-erbij', tekst: '+ Dag',
+      onclick: function () {
+        var n = w.dagen.length + 1;
+        function bestaat(naam) { return w.dagen.some(function (x) { return x.naam.trim().toLowerCase() === naam.toLowerCase(); }); }
+        while (bestaat('Dag ' + n)) n++;
+        var erbij = { id: smId(), naam: 'Dag ' + n, oefeningen: [smOefening()] };
+        w.dagen.push(erbij);
+        opnieuw('.sm-dag[data-id="' + erbij.id + '"] .sm-dagnaam');
+      } }));
+
+    var letOp = team ? T2.teamLet : T2.let;
+    if (letOp) form.append(maak('p', { class: 'klein', tekst: letOp }));
+    form.append(maak('p', { class: 'wie-fout', id: 'sm-fout', role: 'alert', hidden: !w.fout, tekst: w.fout }));
+    form.append(maak('button', { type: 'submit', class: 'knop vol', disabled: w.bezig, tekst: w.bezig ? 'Even opslaan…' : 'Opslaan' }));
+    if (w.bestond) {
+      var wie = team ? (w.team === 'beide' ? 'beide teams' : 'team ' + w.team) : w.speler;
+      form.append(maak('button', { type: 'button', class: 'knop tekst vol', disabled: w.bezig,
+        tekst: team ? 'Terug naar het schema uit de app' : 'Terug naar het teamschema',
+        onclick: function () {
+          var vraagTekst = team
+            ? 'Het teamschema van ' + wie + ' weghalen? Het team volgt dan weer het schema dat in de app staat.'
+            : 'Het eigen schema van ' + wie + ' weghalen? ' + wie + ' volgt dan weer het teamschema.';
+          if (window.confirm(vraagTekst)) bewaarSchema(true);
+        } }));
+    }
+    vak.append(form);
+  }
+
+  // Het formulier naar de opslag. weg = dit schema weghalen.
+  function bewaarSchema(weg) {
+    var w = ovBewerk;
+    if (!w || w.bezig) return;
+    var team = w.voor === 'team';
+    function fout(tekst) { w.fout = tekst; tekenSchemaMaker(); var f = $('#sm-fout'); if (f) f.scrollIntoView({ block: 'center' }); }
+    function net(x) { return String(x || '').replace(/\s+/g, ' ').trim(); }
+
+    var speler = team ? '' : nettoNaam(w.speler);
+    if (!team && (!speler || speler in {})) { fout('Vul de voornaam van de speler in.'); return; }
+    if (w.team !== '1' && w.team !== '2' && !(team && w.team === 'beide' && ov.bteam === 'beide')) {
+      fout(team ? 'Kies voor welk team het schema is.' : 'Kies het team van de speler.');
+      return;
+    }
+
+    var regels = [], gezien = {}, mis = '';
+    if (!weg) {
+      w.dagen.forEach(function (d) {
+        var dag = net(d.naam);
+        var gevuld = d.oefeningen.filter(function (o) { return net(o.naam) || net(o.dosering) || net(o.opmerking); });
+        if (!gevuld.length) return;   // een lege dag telt niet mee
+        if (!dag) { mis = mis || 'Geef elke dag een naam.'; return; }
+        if (gezien[dag.toLowerCase()]) { mis = mis || 'Twee dagen heten ' + dag + '. Geef ze elk een eigen naam.'; return; }
+        gezien[dag.toLowerCase()] = true;
+        gevuld.forEach(function (o) {
+          var naam = net(o.naam), basis = uitBieb(naam);
+          if (!naam) { mis = mis || 'Geef elke oefening een naam (' + dag + ').'; return; }
+          regels.push({ dag: dag, oefening: basis ? basis.id : '', naam: naam, dosering: net(o.dosering), opmerking: net(o.opmerking) });
+        });
+      });
+      if (mis) { fout(mis); return; }
+      if (!regels.length && team) { fout('Vul minstens één oefening in.'); return; }
+      if (!regels.length && !net(w.noot)) { fout('Vul een oefening in, of schrijf waar de speler op moet letten.'); return; }
+      if (regels.length > 60) { fout('Dat zijn te veel oefeningen voor één schema (hoogstens 60).'); return; }
+    }
+
+    w.bezig = true;
+    w.fout = '';
+    tekenSchemaMaker();
+    vraag({ soort: 'schema-zet', voor: w.voor, speler: speler, team: w.team, noot: weg ? '' : net(w.noot), tot: weg || team ? '' : w.tot, regels: regels }).then(function (a) {
+      ov.schemas = Array.isArray(a.schemas) ? a.schemas : [];
+      ovWeergave = w.terug || 'spelers';
+      if (!team) {
+        if (!ov.spelers.some(function (x) { return x.naam.toLowerCase() === speler.toLowerCase() && x.team === w.team; })) {
+          ov.spelers.push({ naam: speler, team: w.team });
+        }
+        var gezet = schemaVanSpeler(speler, w.team);
+        ovOpen[gezet ? gezet.speler : speler] = true;
+      }
+      ovBewerk = null;
+      eigenGehaald = 0;   // voor wie zelf ook traint: bij Training meteen het nieuwe schema
+      tekenOv();
+      meld(team ? (weg ? 'Het team volgt weer het schema uit de app' : 'Teamschema opgeslagen')
+        : weg ? speler + ' volgt weer het teamschema' : 'Schema van ' + speler + ' opgeslagen');
+    }).catch(function (f) {
+      w.bezig = false;
+      fout(foutTekst(f));
+    });
+  }
+
   // Een klein label met het team achter een naam.
   function teamLabel(team) {
     return maak('span', { class: 'teamlabel t' + team, tekst: 'team ' + team });
@@ -2937,25 +4211,197 @@
 
   var KR = B.kracht;
   var alleOefeningen = [];
+
+  // Zet bij een oefening de getallen uit zijn dosering: sets, aantal en 'per been'.
+  function leesDosering(o) {
+    var dos = String(o.dosering || '');
+    var m = dos.match(/(\d+)(?:\s*[–-]\s*\d+)?\s*[x×]\s*(\d+)/i);
+    var per = dos.match(/\bper\s+(.+)$/i);
+    o.eenheid = o.eenheid || 'herhalingen';
+    o.sets = m ? Number(m[1]) : 3;
+    o.aantal = m ? Number(m[2]) : 10;
+    o.per = per ? per[1].trim() : '';
+    return o;
+  }
+
   KR.dagen.forEach(function (d) {
     d.oefeningen.forEach(function (o) {
-      var dos = String(o.dosering || '');
-      var m = dos.match(/(\d+)(?:\s*[–-]\s*\d+)?\s*[x×]\s*(\d+)/i);
-      var per = dos.match(/\bper\s+(.+)$/i);
       o.dag = d.id;
-      o.eenheid = o.eenheid || 'herhalingen';
-      o.sets = m ? Number(m[1]) : 3;
-      o.aantal = m ? Number(m[2]) : 10;
-      o.per = per ? per[1].trim() : '';
-      alleOefeningen.push(o);
+      alleOefeningen.push(leesDosering(o));
     });
   });
 
-  function oefening(id) {
-    return alleOefeningen.filter(function (o) { return o.id === id; })[0];
+  // De oefening uit inhoud.js met deze naam (hoofdletters maken niet uit): daar komen de
+  // uitleg, de video en het soort gewicht vandaan als een begeleider die naam intikt.
+  function uitBieb(naam) {
+    var n = String(naam || '').trim().toLowerCase();
+    return (n && alleOefeningen.filter(function (x) { return x.naam.toLowerCase() === n; })[0]) || null;
   }
+  function zelfdeDosering(a, b) {
+    function plat(x) { return String(x || '').toLowerCase().replace(/×/g, 'x').replace(/\s+/g, ''); }
+    return plat(a) === plat(b);
+  }
+
+  // ---------- Welk schema de speler volgt ----------
+  //
+  // Drie lagen. Het eigen schema van de speler (een begeleider heeft het voor hem gemaakt,
+  // bijvoorbeeld bij een blessure) gaat voor. Anders geldt het teamschema dat een begeleider
+  // in de app heeft gezet, en staat ook dat er niet, dan het schema uit inhoud.js. De eerste
+  // twee staan in het Sheet (tabblad Schema): dagen en oefeningen zoals de begeleider ze
+  // heeft ingetikt, { noot, tot, door, regels: [{ dag, naam, dosering, opmerking }] }. De app
+  // haalt ze op onder de naam en de teamcode van de speler en onthoudt ze, zodat het ook
+  // zonder bereik klopt: { wie, schema, team }.
+
+  var ESLEUTEL = 'teamgids.schema.v1';
+  var eigen = lees(ESLEUTEL, null);
+  var eigenGehaald = 0;
+
+  function wieNu() { return ik && ik.naam ? ik.naam.toLowerCase() + '|' + (ik.code || '') : ''; }
+  function bruikbaarSchema(s) {
+    if (!s || !Array.isArray(s.regels)) return null;
+    if (/^\d{4}-\d{2}-\d{2}$/.test(s.tot || '') && s.tot < iso(new Date())) return null;
+    return s;
+  }
+  // Het eigen schema van deze speler. Het kan ook alleen een opmerking zijn: dan volgt hij
+  // de oefeningen van het team en staat de opmerking erboven.
+  function geldigSchema() { return eigen && eigen.wie === wieNu() ? bruikbaarSchema(eigen.schema) : null; }
+  function teamSchema() {
+    var s = eigen && eigen.wie === wieNu() ? bruikbaarSchema(eigen.team) : null;
+    return s && s.regels.length ? s : null;
+  }
+
+  // Hoogstens één keer per minuut; lukt het niet (geen bereik, of een Sheet met een ouder
+  // script), dan blijft staan wat de app al wist.
+  function haalEigenSchema() {
+    if (!ADRES || opSlot() || Date.now() - eigenGehaald < 60000) return;
+    eigenGehaald = Date.now();
+    var wie = wieNu();
+    vraag({ soort: 'schema' }).then(function (a) {
+      if (!('schema' in a) || wieNu() !== wie) return;
+      var voor = JSON.stringify([geldigSchema(), teamSchema()]);
+      eigen = { wie: wie, schema: a.schema || null, team: a.teamschema || null };
+      bewaar(ESLEUTEL, eigen);
+      if (JSON.stringify([geldigSchema(), teamSchema()]) === voor) return;
+      openId = null;
+      if (!dagenNu().some(function (d) { return d.id === krachtDag; })) krachtDag = beginDag();
+      if (!$('#deel-training').hidden || !$('#deel-voortgang').hidden) tekenLogboek();
+    }).catch(function () { /* de volgende keer opnieuw */ });
+  }
+
+  // Een regel uit het Sheet als oefening van dag d. Staat de naam ook in inhoud.js, dan
+  // horen de uitleg, de video en het gewicht van daar erbij. Intensiteit, tempo en rust
+  // alleen in een teamschema en als de sets en het aantal nog hetzelfde zijn: in een eigen
+  // schema (vanEen) telt wat de begeleider erbij schreef. Een andere naam is een vrije
+  // oefening: daarbij mag de speler een gewicht invullen.
+  function schemaOefening(r, d, vanEen) {
+    var naam = String(r.naam || '').trim();
+    var basis = uitBieb(naam);
+    var o = {}, k;
+    if (basis) {
+      for (k in basis) o[k] = basis[k];
+    } else {
+      var slug = naam.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 30);
+      o = { id: 'e-' + (slug || 'oefening'), gewicht: 'mag leeg blijven', vrijGewicht: true };
+    }
+    o.naam = naam;
+    o.dag = d.id;
+    var anders = !basis || (!!r.dosering && !zelfdeDosering(r.dosering, basis.dosering));
+    if (anders) {
+      o.dosering = r.dosering || '';
+      // 3 x 30 s, 3 x 5 min of 3 x 20 m: seconden, minuten of meters; anders herhalingen.
+      var maat = String(o.dosering).match(/[x×]\s*\d+(?:\s*[–-]\s*\d+)?\s*(s|sec|seconden|min|minuten|m|meter)\b/i);
+      var m = maat ? maat[1].toLowerCase() : '';
+      o.eenheid = !m ? '' : m.charAt(0) === 's' ? 'seconden' : m.slice(0, 3) === 'min' ? 'minuten' : 'meter';
+      leesDosering(o);
+    }
+    if (anders || vanEen) {
+      delete o.intensiteit;
+      delete o.tempo;
+      delete o.rust;
+    }
+    o.eigenNoot = r.opmerking || '';
+    o.nr = String(d.oefeningen.length + 1);
+    // Twee keer dezelfde oefening op één dag: elk zijn eigen regel in het logboek.
+    var id = o.id, n = 2;
+    while (d.oefeningen.some(function (x) { return x.id === o.id; })) o.id = id + '-' + (n++);
+    return o;
+  }
+
+  // De regels van een schema uit het Sheet als dagen, in de volgorde waarin ze er staan.
+  // Een dag die net zo heet als een dag uit inhoud.js ('Dag A') houdt diens id, zodat wat
+  // al gelogd is bij die dag blijft horen.
+  function dagenUit(regels, vanEen) {
+    var dagen = [], per = {}, ids = {};
+    (regels || []).forEach(function (r) {
+      if (!r || !String(r.naam || '').trim()) return;
+      var naam = String(r.dag || '').trim() || 'Training';
+      var sleutel = naam.toLowerCase();
+      var d = per[sleutel];
+      if (!d) {
+        var vast = KR.dagen.filter(function (x) { return x.naam.toLowerCase() === sleutel; })[0];
+        var id = vast ? vast.id : naam;
+        while (ids[id]) id += ' ';
+        ids[id] = true;
+        d = per[sleutel] = { id: id, naam: naam, thema: '', noot: '', oefeningen: [] };
+        dagen.push(d);
+      }
+      d.oefeningen.push(schemaOefening(r, d, vanEen));
+    });
+    return dagen;
+  }
+
+  // De dagen die deze speler nu volgt.
+  var dagenStand = { sleutel: null, dagen: null };
+  function dagenNu() {
+    var e = geldigSchema();
+    var bron = e && e.regels.length ? e : teamSchema();
+    if (!bron) return KR.dagen;
+    var sleutel = (bron === e ? 'speler' : 'team') + JSON.stringify(bron.regels);
+    if (dagenStand.sleutel !== sleutel) dagenStand = { sleutel: sleutel, dagen: dagenUit(bron.regels, bron === e) };
+    return dagenStand.dagen.length ? dagenStand.dagen : KR.dagen;
+  }
+
+  // Een oefening op zijn id: eerst uit het schema van nu, anders uit inhoud.js (voor wat
+  // eerder gelogd is en niet meer in het schema staat).
+  function oefening(id) {
+    var o = null;
+    dagenNu().some(function (d) {
+      o = d.oefeningen.filter(function (x) { return x.id === id; })[0] || null;
+      return !!o;
+    });
+    return o || alleOefeningen.filter(function (x) { return x.id === id; })[0];
+  }
+
+  // Boven het schema, bij een eigen schema: door wie, tot wanneer en waar je op let.
+  function tekenEigen() {
+    var s = geldigSchema(), vak = $('#k-eigen'), T2 = B.eigenSchema || {};
+    vak.textContent = '';
+    vak.hidden = !s;
+    if (!s) return;
+    var onder = [s.door ? 'door ' + s.door : '', s.tot ? 'tot en met ' + kortDatum(s.tot) : ''].filter(Boolean).join(' · ');
+    vak.append(maak('b', { tekst: s.regels.length ? T2.titel || 'Jouw eigen schema' : T2.titelNoot || 'Van je begeleider' }),
+      onder ? maak('small', { tekst: onder }) : null,
+      s.noot ? maak('p', { tekst: s.noot }) : null);
+  }
+
+  // De keuze van de dag, bij Training en boven de afvinklijst. Met één dag staat hij er niet.
+  function tekenDagKnoppen(waar, gekozen) {
+    var vak = $(waar), dagen = dagenNu();
+    var hadFocus = vak.contains(doc.activeElement);
+    vak.textContent = '';
+    vak.hidden = dagen.length < 2;
+    vak.classList.toggle('veel', dagen.length > 3 || dagen.some(function (d) { return d.naam.length > 10; }));
+    dagen.forEach(function (d) {
+      var knop = maak('button', { type: 'button', 'aria-pressed': String(d.id === gekozen), tekst: d.naam,
+        onclick: function () { kiesKrachtDag(d.id); } });
+      vak.append(knop);
+      if (hadFocus && d.id === gekozen) knop.focus({ preventScroll: true });
+    });
+  }
+
   function dagVan(id) {
-    return KR.dagen.filter(function (d) { return d.id === id; })[0] || KR.dagen[0];
+    var dagen = dagenNu();
+    return dagen.filter(function (d) { return d.id === id; })[0] || dagen[0];
   }
   function doseringTekst(o) { return String(o.dosering || '').replace(/\s*x\s*/i, ' × '); }
   function hoofdletter(s) { return s.charAt(0).toUpperCase() + s.slice(1); }
@@ -2969,15 +4415,16 @@
   }
 
   // Welke dag staat open als de speler het logboek opent: de dag waarmee hij vandaag al
-  // bezig is, anders de dag na de laatst gelogde (A, dan B, dan weer A).
+  // bezig is, anders de dag na de laatst gelogde (de eerste, dan de tweede, dan weer de eerste).
   function beginDag() {
     var lijst = leesLog().filter(function (r) { return r.dag; }).sort(opVolgorde);
     var vandaag = iso(new Date());
     var laatste = lijst[lijst.length - 1];
-    if (!laatste) return KR.dagen[0].id;
+    var dagen = dagenNu();
+    var i = laatste ? dagen.map(function (d) { return d.id; }).indexOf(laatste.dag) : -1;
+    if (i < 0) return dagen[0].id;   // nog niets gelogd, of die dag staat niet meer in het schema
     if (laatste.datum === vandaag) return laatste.dag;
-    var i = KR.dagen.indexOf(dagVan(laatste.dag));
-    return KR.dagen[(i + 1) % KR.dagen.length].id;
+    return dagen[(i + 1) % dagen.length].id;
   }
 
   var zwaarte = 5;        // de schuif onder de afvinklijst: hoe zwaar de training voelde
@@ -3006,8 +4453,8 @@
     return /^\d{4}-\d{2}-\d{2}$/.test(v) && v <= vandaag ? v : vandaag;
   }
 
-  // Dag A of B: Training en de afvinklijst tonen altijd dezelfde dag.
-  function kiesDag(id) {
+  // Training en de afvinklijst tonen altijd dezelfde dag. (kiesDag is van de agenda.)
+  function kiesKrachtDag(id) {
     krachtDag = id;
     openId = null;
     tekenSchema();
@@ -3022,14 +4469,17 @@
   function tekenSchema() {
     var d = dagVan(krachtDag);
     krachtDag = d.id;
-    doc.querySelectorAll('#k-dagen button').forEach(function (k) {
-      k.setAttribute('aria-pressed', String(k.dataset.dag === d.id));
-    });
+    tekenDagKnoppen('#k-dagen', d.id);
     $('#k-thema').textContent = d.thema || '';
-    var noot = [d.noot, KR.noot].filter(Boolean).join(' ');
+    $('#k-thema').hidden = !d.thema;
+    // Onder de lijst: de opmerking bij het teamschema uit de app, anders die uit inhoud.js.
+    var uitSheet = dagenNu() !== KR.dagen;
+    var team = teamSchema();
+    var noot = (uitSheet ? [team && team.noot] : [d.noot, KR.noot]).filter(Boolean).join(' ');
     $('#k-noot').textContent = noot;
     $('#k-noot').hidden = !noot;
 
+    tekenEigen();
     var lijst = $('#k-lijst');
     lijst.textContent = '';
     d.oefeningen.forEach(function (o, nr) {
@@ -3052,8 +4502,9 @@
   function voorschrift(o) {
     var vorige = laatsteVan(o.id);
     var dl = maak('dl', { class: 'voorschrift' });
-    [['Intensiteit', o.intensiteit], ['Tempo', o.tempo], ['Rust', o.rust], ['Doel', o.doel],
-      ['Gewicht', o.gewicht ? hoofdletter(o.gewicht) : ''],
+    [['Opmerking', o.eigenNoot],
+      ['Intensiteit', o.intensiteit], ['Tempo', o.tempo], ['Rust', o.rust], ['Doel', o.doel],
+      ['Gewicht', o.gewicht && !o.vrijGewicht ? hoofdletter(o.gewicht) : ''],
       ['Vorige keer', vorige ? hoeveel(vorige) + (vorige.gewicht > 0 ? ' · ' + kg(vorige.gewicht) : '') + ' (' + kortDatum(vorige.datum) + ')' : '']
     ].forEach(function (p) {
       if (p[1]) dl.append(maak('div', null, maak('dt', { tekst: p[0] }), maak('dd', { tekst: p[1] })));
@@ -3160,7 +4611,7 @@
       return e;
     }
 
-    var eenheid = o.eenheid === 'seconden' ? 's' : o.eenheid === 'meter' ? 'm' : '';
+    var eenheid = o.eenheid === 'seconden' ? 's' : o.eenheid === 'minuten' ? 'min' : o.eenheid === 'meter' ? 'm' : '';
     return maak('li', { class: 'lg-rij' + (klaar ? ' klaar' : ''), 'data-id': o.id },
       maak('span', { class: 'oef-nr', tekst: o.nr }),
       maak('span', { class: 'lg-naam', tekst: o.naam }),
@@ -3215,18 +4666,17 @@
   function tekenLoggen() {
     var d = dagVan(krachtDag), datum = datumKeus(), log = leesLog();
     krachtDag = d.id;
-    doc.querySelectorAll('#lg-dagen button').forEach(function (k) {
-      k.setAttribute('aria-pressed', String(k.dataset.dag === d.id));
-    });
-    var gelogd = d.oefeningen.map(function (o) { return regelOp(datum, o.id, log); }).filter(Boolean).sort(opVolgorde);
+    tekenDagKnoppen('#lg-dagen', d.id);
+    var oefeningen = d.oefeningen;
+    var gelogd = oefeningen.map(function (o) { return regelOp(datum, o.id, log); }).filter(Boolean).sort(opVolgorde);
     // De schuif staat op de zwaarte van deze training, als die al gelogd is.
     if (gelogd.length) zetZwaarte(gelogd[gelogd.length - 1].zwaarte);
 
     var lijst = $('#lg-lijst');
     lijst.textContent = '';
-    d.oefeningen.forEach(function (o) { lijst.append(logRij(o, datum, log)); });
+    oefeningen.forEach(function (o) { lijst.append(logRij(o, datum, log)); });
 
-    var n = gelogd.length, alle = d.oefeningen.length;
+    var n = gelogd.length, alle = oefeningen.length;
     var knop = $('#lg-alles');
     knop.hidden = n === alle;
     knop.textContent = n ? 'De rest ook loggen' : 'Hele training loggen';
@@ -3469,11 +4919,6 @@
   // ---------- Opbouwen ----------
 
   function bouwLogboek() {
-    KR.dagen.forEach(function (d) {
-      ['#k-dagen', '#lg-dagen'].forEach(function (waar) {
-        $(waar).append(maak('button', { type: 'button', 'data-dag': d.id, tekst: d.naam, onclick: function () { kiesDag(d.id); } }));
-      });
-    });
     tekenWarming();
     tekenSeizoen();
     krachtDag = beginDag();
@@ -3547,6 +4992,9 @@
   bouwTesten();
   bouwOverzicht();
   tekenIkKnoppen();
+  toonWedstrijden();
+  haalWedstrijden();
+  haalTeksten();
   if (moetWelkom()) openWelkom(false);
   else toon(location.hash.slice(1), false);
   window.addEventListener('load', bouwPad);

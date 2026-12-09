@@ -467,6 +467,8 @@ window.INHOUD = {
       weken: 5,
       // Vaste momenten van het team; de kalender kleurt die dagen licht.
       // dag: ma, di, wo, do, vr, za of zo. Haal een regel weg als het moment vervalt.
+      // Dit is de lijst om mee te beginnen: stelt een begeleider de vaste trainingen in de
+      // app in (Team > Beheer), dan geldt die lijst en doet deze niet meer mee.
       vast: [
         { dag: 'di', naam: 'Teamtraining', tijd: '20:30' },
         { dag: 'do', naam: 'Teamtraining', tijd: '20:30' },
@@ -517,19 +519,19 @@ window.INHOUD = {
               dosering: '4 x 4–6', intensiteit: '80–85% van je max, stop als je er nog 2 had gekund', tempo: '2 s omlaag, direct snel omhoog', rust: '3 min',
               doel: 'Basiskracht voor sprinten, springen en positie houden', gewicht: 'totaal op de stang', video: '' },
             { id: 'a-rdl', nr: '3a', naam: 'Eenbenige RDL', uitleg: 'Met dumbbell of kettlebell. Progressie: eenbenige RDL met medicine ball, waarbij een teamgenoot de bal toegooit en je hem vangt en teruggooit vanuit de RDL-houding.',
-              dosering: '3 x 8 per been', intensiteit: 'Stop als je er nog 2–3 had gekund', tempo: '3 s omlaag, direct 1 s omhoog', rust: 'Geen, direct door naar 3b',
+              dosering: '3 x 8 per been', intensiteit: 'Stop als je er nog 2–3 had gekund', tempo: '3 s omlaag, direct 1 s omhoog', rust: 'Geen, direct door naar de Pallof press',
               doel: 'Hamstrings, explosiviteit en stabiliteit', gewicht: 'per dumbbell of kettlebell', gewichtStap: 2, video: '' },
             { id: 'a-pallof', nr: '3b', naam: 'Pallof press', uitleg: 'Met een kabel of band.',
-              dosering: '3 x 10 per kant', intensiteit: '2 s vasthouden', tempo: 'Gecontroleerd', rust: '90 s, daarna weer 3a',
+              dosering: '3 x 10 per kant', intensiteit: '2 s vasthouden', tempo: 'Gecontroleerd', rust: '90 s, daarna weer de eenbenige RDL',
               doel: 'Romp blijft recht als je opzij geduwd wordt', gewicht: 'op de kabel (leeg bij een band)', video: '' },
             { id: 'a-nordic', nr: '4', naam: 'Nordic hamstring curl', uitleg: 'Eventueel met een teamgenoot.',
               dosering: '3 x 4–6', intensiteit: 'Zo langzaam mogelijk zakken', tempo: '4–5 s omlaag', rust: '2 min',
               doel: 'Minder kans op hamstringblessures', video: '' },
             { id: 'a-copenhagen', nr: '5a', naam: 'Copenhagen adductor plank',
-              dosering: '3 x 20–30 s per kant', eenheid: 'seconden', stap: 5, intensiteit: 'Eerst knie als steunpunt, later de voet', tempo: 'Statisch', rust: 'Geen, direct door naar 5b',
+              dosering: '3 x 20–30 s per kant', eenheid: 'seconden', stap: 5, intensiteit: 'Eerst knie als steunpunt, later de voet', tempo: 'Statisch', rust: 'Geen, direct door naar de eenbenige glute bridge',
               doel: 'Lies sterker voor zijwaarts bewegen en draaien', video: '' },
             { id: 'a-bridge', nr: '5b', naam: 'Eenbenige glute bridge',
-              dosering: '3 x 10–12 per been', intensiteit: 'Dumbbell of stang op de heup als het te makkelijk wordt', tempo: '2 s vasthouden boven', rust: '60 s, daarna weer 5a',
+              dosering: '3 x 10–12 per been', intensiteit: 'Dumbbell of stang op de heup als het te makkelijk wordt', tempo: '2 s vasthouden boven', rust: '60 s, daarna weer de Copenhagen adductor plank',
               doel: 'Bilspieren voor afzet en heupcontrole bij landen', gewicht: 'op de heup (leeg zonder gewicht)', video: '' },
             { id: 'a-carry', nr: '6', naam: 'Suitcase carry', uitleg: 'Met één zware dumbbell.',
               dosering: '3 x 20 m per kant', eenheid: 'meter', stap: 5, intensiteit: 'Zwaar, rechtop blijven', tempo: 'Rustig lopen', rust: '60 s',
@@ -613,6 +615,55 @@ window.INHOUD = {
       },
     },
 
+    // Schema's die een begeleider (trainer, fysio) in de app maakt: Team > Schema's. Hij
+    // tikt zelf de dagen en de oefeningen in. Een teamschema vervangt voor dat team het
+    // krachtschema hierboven; een eigen schema geldt voor één speler, bijvoorbeeld bij een
+    // blessure. Ze staan in het Sheet (tabblad Schema), niet hier. Tikt hij een oefening
+    // in die hierboven staat (dezelfde naam), dan horen de uitleg en de video erbij.
+    // Het beheer voor begeleiders (Bewegen > Team > Beheer): de wedstrijden in de opslag, de
+    // teksten van de voedingsgids en het opruimen van de opslag.
+    beheer: {
+      oud: 'Beheer kan nog niet: het script bij het Sheet is een oudere versie. Meld het aan de beheerder.',
+      wedstrijdNoot: 'Een wedstrijd komt erbij vanaf de computer waarop de analyse draait.',
+      alleenAlles: 'De voedingsgids aanpassen en opruimen kan wie beide teams begeleidt.',
+      doelHulp: 'Op de plek van {doel} komt de uitgerekende hoeveelheid. Laat {doel} staan.',
+      doelFout: 'Laat {doel} staan in de tekst bij ‘dan’: daar komt de hoeveelheid.',
+      vakLet: 'Iedereen ziet dit tekstvak boven het schema van die dag.',
+      stapLet: 'Iedereen ziet deze tekst in de voedingsgids. De hoeveelheden zelf komen uit de richtlijnen en veranderen niet mee.',
+      ruimLet: 'Wat je weghaalt, is weg uit het Sheet en uit dit overzicht. Spelers houden hun eigen logboek en testen op hun telefoon.',
+      // De vaste trainingen van de week.
+      vastNoot: 'De kalender in de agenda kleurt deze dagen licht.',
+      vastLet: 'Iedereen ziet dit in de agenda. Aanmelden hoeft hier niet voor: het laat alleen zien wanneer het team traint.',
+      // De naam van een speler herstellen (bij de speler, onder Spelers).
+      naamHulp: 'Staat de speler er ook onder de goede naam? Kies of typ dan precies die naam: de twee worden samengevoegd.',
+      naamLet: 'Alles onder de oude naam komt onder de goede: logboek, testen, aanmeldingen en een eigen schema. De telefoon van de speler neemt de goede naam vanzelf over.',
+      // Begeleiders en codes (voor wie beide teams begeleidt).
+      toegangNoot: 'Wie krijgt als begeleider toegang, en met welke code komt een team binnen.',
+      wieLet: 'Met ‘Beide teams’ kan deze begeleider ook dit beheer gebruiken. Geef de code zelf door; de app laat hem later niet meer zien.',
+      wieCode: 'Minstens 6 tekens. Neem iets dat niet te raden is.',
+      teamcodeLet: 'Alle spelers van dit team vullen daarna de nieuwe code in. Tot dan zien ze de agenda niet en wordt er niets verstuurd; wat ze loggen blijft op hun telefoon staan.',
+      gedeeldLet: 'Iedereen die deze code gebruikt, vult daarna de nieuwe in. Leeg = deze code werkt niet meer.',
+      algemeenLet: 'Wie deze code heeft, ziet beide teams en kan ook dit beheer gebruiken. Veiliger is een eigen code per begeleider; dan kan deze leeg.',
+      codeFout: 'Een code is {min} tot 40 tekens en begint met een letter of een cijfer.',
+      dubbelFout: 'Die code is al in gebruik. Kies een andere.',
+      zelfFout: 'Dit kan niet: je zou daarna zelf niet meer bij het beheer kunnen.',
+      veranderdFout: 'De lijst is intussen veranderd. Ga terug en probeer het opnieuw.',
+    },
+
+    eigenSchema: {
+      // Wat de speler boven zijn training ziet: bij een eigen schema met oefeningen, en
+      // bij alleen een opmerking van de begeleider.
+      titel: 'Jouw eigen schema',
+      titelNoot: 'Van je begeleider',
+      // In het formulier van de begeleider, bij het schema van een speler.
+      nootVraag: 'Waar moet de speler op letten?',
+      nootTip: 'bijvoorbeeld: geen sprongen, pijnvrij trainen',
+      let: 'De speler ziet dit onder zijn eigen naam. Schrijf op wat hij moet doen, geen medische gegevens.',
+      // In het formulier van de begeleider, bij het teamschema.
+      teamNootVraag: 'Opmerking bij het schema (mag leeg blijven)',
+      teamLet: 'Het hele team ziet dit bij Training, in plaats van het schema dat er nu staat.',
+    },
+
     // Wat er bij de schuif 'Hoe zwaar voelde het?' staat, van 1 tot 10.
     zwaarte: ['heel licht', 'heel licht', 'licht', 'licht', 'redelijk zwaar', 'redelijk zwaar', 'zwaar', 'zwaar', 'heel zwaar', 'maximaal'],
 
@@ -646,13 +697,17 @@ window.INHOUD = {
     },
   },
 
-  // Het scherm 'Wedstrijd': de analyse van de livestream. De cijfers staan niet hier maar in
-  // wedstrijden.js; dat bestand maakt scripts\teamgids_export.py in de map korfbal-analyse
-  // (welke wedstrijden erin gaan: data\teamgids.csv daar). Zonder wedstrijden is er geen knop.
+  // Het scherm 'Wedstrijd': de analyse van de livestream. De cijfers staan niet hier: ze komen
+  // uit de gedeelde opslag (tabblad Wedstrijden van het Sheet), waar scripts\teamgids_export.py
+  // --stuur in de map korfbal-analyse ze neerzet (welke wedstrijden: data\teamgids.csv daar).
+  // Staat er voor een team niets in de opslag, dan toont de app wedstrijden.js, dat hetzelfde
+  // script maakt. Zonder wedstrijden is er geen knop.
   wedstrijd: {
     titel: 'Terugkijken op de wedstrijd',
     intro: 'Wat het AI-model uit de livestream haalt: de statistieken, waar er geschoten werd en of jullie het volhielden.',
     // Voor de tweede regel bij een punt onder 'Wat valt op'.
     aanleiding: 'Mogelijke aanleiding: ',
+    // Als er aan een uitslag iets ontbreekt (een oudere versie van de analyse).
+    kapot: 'Dit deel van de wedstrijd kan niet worden getoond.',
   },
 };

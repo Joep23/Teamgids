@@ -179,8 +179,9 @@
             <input type="date" id="vs-datum" required>
             <label class="veld" for="vs-tijd">Hoe laat?</label>
             <input type="time" id="vs-tijd" required>
-            <label class="veld" for="vs-noot">Opmerking (mag leeg blijven)</label>
-            <input type="text" id="vs-noot" maxlength="80">
+            <label class="veld" for="vs-noot">Wat gaan we doen? (mag leeg blijven)</label>
+            <input type="text" id="vs-noot" maxlength="200" placeholder="Bijvoorbeeld: Dag A, benen en sprint">
+            <label class="vink" id="vs-test-rij" hidden><input type="checkbox" id="vs-test"> Dit is een testdag</label>
             <div class="acties">
               <button type="submit" class="knop">Voorstellen</button>
               <button type="button" class="knop licht" id="vs-annuleer">Annuleren</button>
@@ -193,6 +194,7 @@
       <div id="deel-training" hidden>
         <section class="paneel" aria-labelledby="k-log">
           <h2 id="k-log">Krachttraining</h2>
+          <div class="eigen-schema" id="k-eigen" hidden></div>
           <div class="dagkeus" id="k-dagen" role="group" aria-label="Welke training"></div>
           <p class="k-thema" id="k-thema"></p>
           <div class="k-warming" id="k-warming"></div>
@@ -309,9 +311,11 @@
           <h2 id="k-overzicht">Hoe gaat het</h2>
           <div class="teamkeus" id="ov-team" role="group" aria-label="Welk team" hidden></div>
           <div class="dagkeus" id="ov-weergave" role="group" aria-label="Weergave">
-            <button type="button" data-ov="spelers" aria-pressed="true">Per speler</button>
-            <button type="button" data-ov="trainingen" aria-pressed="false">Per training</button>
+            <button type="button" data-ov="spelers" aria-pressed="true">Spelers</button>
+            <button type="button" data-ov="trainingen" aria-pressed="false">Training</button>
             <button type="button" data-ov="testen" aria-pressed="false">Testen</button>
+            <button type="button" data-ov="schemas" aria-pressed="false">Schema’s</button>
+            <button type="button" data-ov="beheer" aria-pressed="false">Beheer</button>
           </div>
           <p class="zoek-stand" id="ov-stand" role="status"></p>
           <div id="ov-uit"></div>
