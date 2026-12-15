@@ -167,7 +167,17 @@ body.welkom-aan .tabs { display: none; }
 .gegevens { margin: 0 20px 18px; font-size: .9rem; color: var(--krijt-2); line-height: 1.45; }
 .gegevens .link { color: var(--krijt); font-weight: 700; text-decoration: underline; text-underline-offset: 3px; }
 /* Gewicht, lengte, leeftijd en geslacht bij 'Jouw gegevens' */
-.wie-lijf { border: 0; padding: 14px 0 0; margin: 4px 0 16px; border-top: 1px solid var(--lijn); min-width: 0; }
+.wie-lijf { border: 0; padding: 0; margin: 0 0 16px; min-width: 0; }
+.wie-lijf legend { padding: 0; font-weight: 800; }
+#wie-wissel { margin: 0 20px 14px; }
+/* Volhouden: wat je ziet en waarmee het vergeleken wordt */
+.wd-sleutels { display: grid; gap: 5px; margin: 0 0 12px; padding: 10px 12px; list-style: none; border-radius: 12px; background: var(--zand); font-size: .82rem; color: var(--inkt-2); line-height: 1.35; }
+.wd-sleutels li { display: flex; align-items: baseline; gap: 8px; }
+.wd-sleutels i { flex: 0 0 22px; display: inline-flex; justify-content: center; font-style: normal; font-weight: 800; color: var(--inkt); }
+.wd-sleutels .wd-sleutel { margin: 0; }
+.wd-sleutels .band { width: 18px; height: 10px; border-radius: 2px; background: #cfc7b2; }
+.wd-sleutels .streep { width: 1px; height: 12px; background: #8f8873; }
+.wd-maat + .wd-wat { margin: 0 0 4px; font-size: .8rem; color: var(--inkt-2); }
 .wie-lijf .hulp { margin: 0 0 12px; }
 .wie-lijf-rij { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
 .wie-lijf-rij label { display: flex; flex-direction: column; gap: 4px; font-size: .86rem; font-weight: 700; }

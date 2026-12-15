@@ -32,7 +32,13 @@
         <p class="intro" id="wk-intro"></p>
       </div>
 
+      <div class="takken" id="wie-wissel" role="group" aria-label="Onderdeel van jouw gegevens">
+        <button type="button" data-wdeel="jij" aria-pressed="true"></button>
+        <button type="button" data-wdeel="lijf" aria-pressed="false"></button>
+      </div>
+
       <form class="paneel wie-form" id="wie-form" novalidate>
+        <div id="wie-deel-jij">
         <label class="veld" for="wie-naam">Je voornaam</label>
         <input type="text" id="wie-naam" autocomplete="given-name" maxlength="30" enterkeyhint="next">
         <div id="wie-code-vak" hidden>
@@ -45,7 +51,8 @@
           <label class="veld" for="wie-bcode">Begeleiderscode</label>
           <input type="text" id="wie-bcode" autocomplete="off" autocapitalize="off" spellcheck="false" maxlength="40">
         </div>
-        <fieldset class="wie-lijf">
+        </div>
+        <fieldset class="wie-lijf" id="wie-deel-lijf" hidden>
           <legend>Voor je voeding</legend>
           <p class="hulp" id="wie-lijf-hulp"></p>
           <div class="wie-lijf-rij">
@@ -81,7 +88,6 @@
       </div>
 
       <div id="deel-schema">
-      <p class="gegevens" id="v-gegevens"></p>
 
       <p class="blok-label" id="tak-label">Wat voor dag is het?</p>
       <div class="takken plak" id="takken" role="group" aria-labelledby="tak-label"></div>

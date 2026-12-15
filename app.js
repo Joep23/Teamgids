@@ -797,18 +797,6 @@
       m.pakken.forEach(function (p) { lijst.append(maak('li', { tekst: p })); });
       vragen.push({ label: 'Voorbeelden', id: basis + '-p', inhoud: lijst });
     }
-    // Recepten van het Voedingscentrum die bij dit moment passen, met de waarden per persoon.
-    if (stap.recepten && stap.recepten.length && V.recepten) {
-      var rl = maak('ul', { class: 'recepten' });
-      stap.recepten.forEach(function (r) {
-        rl.append(maak('li', {},
-          maak('a', { href: V.recepten.adres + r.pagina + '.aspx', target: '_blank', rel: 'noopener', tekst: r.naam }),
-          maak('span', { class: 'pp', tekst: MACROS.map(function (m) { return r[m] + ' g ' + STOF[m].naam; }).join(' · ') })));
-      });
-      var vooraf = stap.venster && stap.venster.voor && V.recepten.vooraf;
-      vragen.push({ label: 'Recepten', id: basis + '-r', inhoud: maak('div', {},
-        maak('p', { class: 'klein', tekst: vooraf || V.recepten.noot || '' }), rl) });
-    }
     if (vragen.length) kaart.append(klapRij(vragen));
     // Voor begeleiders: dit moment hier wijzigen.
     var wijzigKnop = hierKnop('Wijzigen', function () { wijzigHier(function () { openMoment(takId, m.id); }); });
@@ -845,15 +833,6 @@
       var naam = s.naam + (d.vast && !d.vast[vstaat.geslacht] ? ' (vrouwen ' + d.vast.v + ', mannen ' + d.vast.m + ')' : '');
       dagdoelEl.append(maak('li', {}, maak('b', { tekst: (b.min === b.max ? b.min : b.min + ' tot ' + b.max) + ' ' + s.eenheid }), naam || null));
     });
-  }
-
-  // De regel boven het schema: voor welk gewicht er gerekend is, met de weg naar 'Jouw gegevens'.
-  function tekenGegevens() {
-    var el = $('#v-gegevens'), P = V.profiel || {};
-    if (!el) return;
-    el.textContent = '';
-    el.append((P.voor || '{kg} kg').replace('{kg}', vstaat.gewicht) + ' ' + (profielKlaar() ? '' : (P.aanvullen || '') + ' '),
-      maak('button', { type: 'button', class: 'link', tekst: P.knop || 'Aanpassen', onclick: function () { openWelkom(!!(ik && ik.naam)); } }));
   }
 
   function tekenTakkop() {
@@ -1265,7 +1244,6 @@
       zBron.append(maak('a', { href: Zb.licentie.adres, target: '_blank', rel: 'noopener', tekst: Zb.licentie.tekst }), '.');
     }
 
-    tekenGegevens();
 
     V.takken.forEach(function (t) {
       var k = maak('button', { type: 'button', 'data-tak': t.id, tekst: t.naam, onclick: function () { kiesTak(t.id, true); } });
@@ -1887,6 +1865,10 @@
   var LIJF = ['gewicht', 'lengte', 'leeftijd'];
   function bouwLijf() {
     var grenzen = { gewicht: V.gewicht, lengte: (V.profiel || {}).lengte || {}, leeftijd: (V.profiel || {}).leeftijd || {} };
+    doc.querySelectorAll('#wie-wissel button').forEach(function (k) {
+      k.textContent = (W.delen || {})[k.dataset.wdeel] || k.dataset.wdeel;
+      k.addEventListener('click', function () { wieDeel(k.dataset.wdeel); });
+    });
     $('#wie-lijf-hulp').textContent = W.lijfHulp || '';
     $('#wie-lijf-hulp').hidden = !W.lijfHulp;
     LIJF.forEach(function (veld) {
@@ -1907,17 +1889,27 @@
   }
 
   function zetWieFout(tekst) {
+    // Een melding gaat over de naam of een code: dat tabje naar voren.
+    if (tekst) wieDeel('jij');
     $('#wie-fout').textContent = tekst || '';
     $('#wie-fout').hidden = !tekst;
   }
 
-  function openWelkom(wijzig, melding) {
+  // De twee tabjes van 'Jouw gegevens': naam en team, of gewicht, lengte, leeftijd en geslacht.
+  function wieDeel(d) {
+    doc.querySelectorAll('#wie-wissel button').forEach(function (k) { k.setAttribute('aria-pressed', String(k.dataset.wdeel === d)); });
+    $('#wie-deel-jij').hidden = d !== 'jij';
+    $('#wie-deel-lijf').hidden = d !== 'lijf';
+  }
+
+  function openWelkom(wijzig, melding, deel) {
     welkomWijzig = !!wijzig;
     $('#wk-titel').textContent = wijzig ? W.wijzigTitel || 'Jouw gegevens' : W.titel || 'Welkom';
     $('#wk-intro').textContent = (wijzig ? W.wijzigIntro : W.intro) || '';
     $('#wie-knop').textContent = wijzig ? 'Opslaan' : 'Aan de slag';
     $('#wie-later').textContent = wijzig ? 'Terug' : 'Later invullen';
     vulWieForm();
+    wieDeel(deel === 'lijf' ? 'lijf' : 'jij');
     zetWieFout(melding);
     Object.keys(schermen).forEach(function (n) { schermen[n].hidden = true; });
     $('#welkom').hidden = false;
@@ -1931,7 +1923,6 @@
     doc.body.classList.remove('welkom-aan');
     tekenIkKnoppen();
     // De gegevens voor de voeding kunnen veranderd zijn: het schema opnieuw uitrekenen.
-    tekenGegevens();
     if (tak) ververs();
     toon(location.hash.slice(1));
   }

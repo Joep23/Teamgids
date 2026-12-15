@@ -16,7 +16,9 @@ window.INHOUD = {
     wijzigIntro: 'Pas aan wat niet klopt. Wat je gelogd en getest hebt, blijft staan.',
     codeHulp: 'De teamcode krijg je van je trainer.',
     // Boven gewicht, lengte, leeftijd en geslacht.
-    lijfHulp: 'Hiermee rekent de app uit hoeveel jij nodig hebt. Invullen hoeft niet.',
+    lijfHulp: 'Hiermee rekent de app uit hoeveel jij per dag en rond het sporten nodig hebt. Invullen hoeft niet; dan rekent de app met 70 kg. Het blijft op je eigen telefoon.',
+    // De twee tabjes van 'Jouw gegevens'.
+    delen: { jij: 'Naam en team', lijf: 'Lichaam' },
   },
 
   voeding: {
@@ -40,10 +42,6 @@ window.INHOUD = {
     profiel: {
       lengte: { min: 140, max: 215 },
       leeftijd: { min: 12, max: 80 },
-      // De regel boven het schema, met de knop naar 'Jouw gegevens' (het rondje rechtsboven).
-      voor: 'Uitgerekend voor {kg} kg.',
-      aanvullen: 'Vul je lengte, leeftijd en geslacht in voor je energie, vet en vezels.',
-      knop: 'Gegevens aanpassen',
     },
 
     // Het scherm 'Producten': zoeken in de databank (producten.js).
@@ -119,13 +117,6 @@ window.INHOUD = {
       },
     },
 
-    // De recepten bij een moment (zie 'recepten' bij de stappen): waar ze staan en de regel erboven.
-    recepten: {
-      adres: 'https://www.voedingscentrum.nl/recepten/gezond-recept/',
-      noot: 'Recepten van het Voedingscentrum, met wat één persoon binnenkrijgt.',
-      vooraf: 'Recepten van het Voedingscentrum, met wat één persoon binnenkrijgt. Ze zijn met volkorenproducten gemaakt; krijg je daar voor het sporten last van, kijk dan naar de vezels.',
-    },
-
     // De keuzelijst voor 'Welke producten dekken dit?'.
     // De voedingswaarden staan niet hier maar in de databank (producten.js):
     //   uit    = de naam van het product, precies zoals het in de databank staat (de NEVO-naam);
@@ -181,16 +172,12 @@ window.INHOUD = {
     //         Op de plek van {doel} in de tekst komt de uitgerekende hoeveelheid.
     //   producten: waaruit de speler kan kiezen; het getal is hoeveel porties het voorbeeld ervan neemt.
     //   pakken: een lijstje zonder rekenwerk (voor stappen zonder doel).
-    //   recepten: links naar recepten van het Voedingscentrum die bij het moment passen.
-    //     pagina = het laatste stuk van het adres van het recept (zonder .aspx); de getallen zijn
-    //     de voedingswaarden per persoon zoals ze op de receptpagina staan (gelezen op 15 december
-    //     2026). Voor 'tijdens' staan er geen recepten: daar passen geen gerechten bij.
     // ook: een keuze bij een dagtype die een ander schema geeft (bij Rustdag: zelf nog sporten).
     //   vraag = de vraag erboven, keuzes = de knoppen, elk met het schema (tak) dat erbij hoort.
     //   duurVrij: true = de speler vult zelf in hoe lang hij gaat (duurMin is dan het begin).
     //   bijDuur (bij zo'n schema, op het schema zelf of op een stap): een lijst van
     //   { vanafMin: 76, ... }. De laatste regel waarvan vanafMin gehaald is, geldt; wat erin staat
-    //   (dan, waarom, doel, producten, pakken, recepten, dagdoel) vervangt de gewone tekst. Een
+    //   (dan, waarom, doel, producten, pakken, dagdoel) vervangt de gewone tekst. Een
     //   regel met alleen vanafMin = de gewone tekst. null = dat onderdeel vervalt.
     takken: [
       {
@@ -217,11 +204,6 @@ window.INHOUD = {
             doel: { stof: 'kh', perKg: [1, 2] },
             waarom: 'Koolhydraten uit de uren voor het sporten vullen je voorraad aan en zijn de brandstof voor de training. Vet, vezels en veel eiwit blijven lang in je maag; kort voor het sporten geeft dat meer kans op maag- en darmklachten. Eet ze daarom vooral bij je andere maaltijden. Wat en wanneer het best werkt, verschilt per persoon. In de dagboeken lagen de koolhydraten op trainingsdagen onder de richtlijn.',
             producten: [['pasta', 4], ['banaan', 1], ['krentenbol', 1], ['volkoren', 2], ['jam', 2], ['rijst', 4], ['aardappel', 3], ['ontbijtkoek', 1]],
-            recepten: [
-              { naam: 'Pasta met tomatengroentesaus en kipstukjes', pagina: 'pasta-met-tomatengroentesaus-en-kipstukjes', kh: 77, eiwit: 32, vet: 14, vezels: 15 },
-              { naam: 'Rijst met kip en sperziebonen', pagina: 'rijst-met-kip-en-sperziebonen', kh: 64, eiwit: 26, vet: 16, vezels: 9 },
-              { naam: 'Kippensoep met rijst', pagina: 'kippensoep-met-rijst', kh: 56, eiwit: 37, vet: 11, vezels: 13 },
-            ],
           },
           {
             id: 'drinken-voor',
@@ -264,11 +246,6 @@ window.INHOUD = {
             doel: [{ stof: 'kh', perKg: [0.8, 1.2] }, { stof: 'eiwit', perKg: [0.2, 0.4] }],
             waarom: 'Na het sporten heb je twee dingen nodig: koolhydraten om je voorraad weer aan te vullen en eiwit om je spieren te laten herstellen. Samen werkt dat het best, en in de eerste twee uur neemt je lichaam ze het snelst op. Na een avondtraining is dit ook je eiwit voor het slapen: eiwit in de laatste uren voor je gaat slapen helpt je spieren \'s nachts herstellen. Het bewijs daarvoor is nog voorlopig.',
             producten: [['chocomel', 1], ['banaan', 1], ['kwark', 1], ['krentenbol', 1], ['volkoren', 2], ['kipbeleg', 2], ['melk', 1], ['yoghurt', 1], ['pindakaas', 1]],
-            recepten: [
-              { naam: 'Banaankwark met walnoten', pagina: 'banaankwark-met-walnoten', kh: 30, eiwit: 21, vet: 14, vezels: 2 },
-              { naam: 'Kwarkpannenkoeken met banaan en bosvruchten', pagina: 'kwarkpannenkoeken-met-banaan-en-bosvruchten', kh: 40, eiwit: 18, vet: 8, vezels: 6 },
-              { naam: 'Mini pannenkoeken met yoghurt en appel', pagina: 'mini-pannenkoeken-met-yoghurt-en-appel', kh: 48, eiwit: 19, vet: 11, vezels: 6 },
-            ],
           },
           {
             id: 'drinken-na',
@@ -320,12 +297,6 @@ window.INHOUD = {
             doel: { stof: 'kh', perKg: [1, 2] },
             waarom: 'Koolhydraten uit de uren voor de wedstrijd vullen je voorraad aan, vooral na een nacht zonder eten. Vet, vezels en veel eiwit blijven lang in je maag; kort voor de wedstrijd geeft dat meer kans op maag- en darmklachten. Eet ze daarom vooral bij je andere maaltijden.',
             producten: [['volkoren', 2], ['jam', 2], ['banaan', 1], ['krentenbol', 1], ['havermout', 1], ['melk', 1], ['ontbijtkoek', 1], ['pasta', 4]],
-            recepten: [
-              { naam: 'Havermoutpap met rozijnen', pagina: 'havermoutpap-met-rozijnen', kh: 42, eiwit: 12, vet: 5, vezels: 5 },
-              { naam: 'Pannenkoek gevuld met fruit', pagina: 'pannenkoek-gevuld-met-fruit', kh: 43, eiwit: 13, vet: 8, vezels: 6 },
-              { naam: 'Baghrir (pannenkoek met 1000 gaatjes)', pagina: 'baghrir', kh: 69, eiwit: 15, vet: 3, vezels: 10 },
-              { naam: 'Pasta met tomatengroentesaus en kipstukjes', pagina: 'pasta-met-tomatengroentesaus-en-kipstukjes', kh: 77, eiwit: 32, vet: 14, vezels: 15 },
-            ],
           },
           {
             id: 'drinken-voor',
@@ -364,11 +335,6 @@ window.INHOUD = {
             doel: [{ stof: 'kh', perKg: [0.8, 1.2] }, { stof: 'eiwit', perKg: [0.2, 0.4] }],
             waarom: 'Na het sporten heb je twee dingen nodig: koolhydraten om je voorraad weer aan te vullen en eiwit om je spieren te laten herstellen. Samen werkt dat het best, en in de eerste twee uur neemt je lichaam ze het snelst op. Verdeel daarna je eiwit over de dag, met een portie bij elke maaltijd.',
             producten: [['chocomel', 1], ['banaan', 1], ['volkoren', 2], ['kipbeleg', 2], ['kwark', 1], ['krentenbol', 1], ['melk', 1], ['tonijn', 1], ['pindakaas', 1]],
-            recepten: [
-              { naam: 'Mini pannenkoeken met yoghurt en appel', pagina: 'mini-pannenkoeken-met-yoghurt-en-appel', kh: 48, eiwit: 19, vet: 11, vezels: 6 },
-              { naam: 'Kwarkpannenkoeken met banaan en bosvruchten', pagina: 'kwarkpannenkoeken-met-banaan-en-bosvruchten', kh: 40, eiwit: 18, vet: 8, vezels: 6 },
-              { naam: 'Banaankwark met walnoten', pagina: 'banaankwark-met-walnoten', kh: 30, eiwit: 21, vet: 14, vezels: 2 },
-            ],
           },
           {
             id: 'drinken-na',
@@ -423,7 +389,6 @@ window.INHOUD = {
             naam: 'Rustdag met krachttraining',
             sport: 'de krachttraining',
             tijdvraag: 'Je begint met trainen om',
-            uitleg: 'Voor krachttraining, in de sportschool of thuis. Het gaat hier vooral om eiwit; extra koolhydraten zijn niet nodig.',
             tijdhint: 'Vul de tijd in, dan staan de kloktijden erbij.',
             start: '',
             // Geen vaste duur: de speler geeft alleen aan wanneer hij gaat. De stappen ervoor
@@ -487,10 +452,6 @@ window.INHOUD = {
                 // Train je 's avonds: zie de noot over eiwit voor het slapen bij de trainingsdag.
                 waarom: 'Eiwit na het sporten helpt je spieren herstellen en opbouwen. Na een training van je hele lichaam is een grotere portie geen verspilling. De twee uur zijn geen harde grens: heb je kort voor de training een maaltijd met eiwit gegeten, dan telt die ook mee. Train je \'s avonds, dan zijn kwark, melk of yoghurt een goede keuze voor het slapen.',
                 producten: [['kwark', 1], ['melk', 1], ['chocomel', 1], ['yoghurt', 1], ['volkoren', 1], ['kipbeleg', 1], ['pindakaas', 1]],
-                recepten: [
-                  { naam: 'Banaankwark met walnoten', pagina: 'banaankwark-met-walnoten', kh: 30, eiwit: 21, vet: 14, vezels: 2 },
-                  { naam: 'Kwarkpannenkoeken met banaan en bosvruchten', pagina: 'kwarkpannenkoeken-met-banaan-en-bosvruchten', kh: 40, eiwit: 18, vet: 8, vezels: 6 },
-                ],
               },
               {
                 id: 'eiwit',
@@ -516,7 +477,6 @@ window.INHOUD = {
             sport: 'het sporten',
             tijdvraag: 'Je begint om',
             tijdhint: 'Vul de tijd in, dan staan de kloktijden erbij.',
-            uitleg: 'Voor fietsen, hardlopen, zwemmen of een andere sport waarbij je lang achter elkaar beweegt. Vul in hoe lang je gaat: het advies onderweg en erna past zich daarop aan.',
             start: '',
             duurMin: 60,
             duurVrij: true,
@@ -543,15 +503,10 @@ window.INHOUD = {
                 doel: { stof: 'kh', perKg: [1, 2] },
                 waarom: 'Koolhydraten uit de uren voor het sporten vullen je voorraad aan en zijn je brandstof onderweg. Vet, vezels en veel eiwit blijven lang in je maag; kort voor het sporten geeft dat meer kans op maag- en darmklachten.',
                 producten: [['volkoren', 2], ['jam', 2], ['banaan', 1], ['krentenbol', 1], ['havermout', 1], ['melk', 1], ['ontbijtkoek', 1], ['pasta', 4]],
-                recepten: [
-                  { naam: 'Havermoutpap met rozijnen', pagina: 'havermoutpap-met-rozijnen', kh: 42, eiwit: 12, vet: 5, vezels: 5 },
-                  { naam: 'Pannenkoek gevuld met fruit', pagina: 'pannenkoek-gevuld-met-fruit', kh: 43, eiwit: 13, vet: 8, vezels: 6 },
-                  { naam: 'Pasta met tomatengroentesaus en kipstukjes', pagina: 'pasta-met-tomatengroentesaus-en-kipstukjes', kh: 77, eiwit: 32, vet: 14, vezels: 15 },
-                ],
                 bijDuur: [
                   // Kort: geen aparte maaltijd vooraf (eigen afleiding, zie BRONNEN.md).
                   { vanafMin: 0, dan: 'eet je gewoon zoals op een rustdag. Begin alleen niet met een lege maag: neem zo nodig een klein tussendoortje.',
-                    doel: null, producten: null, recepten: null, pakken: ['Banaan', 'Krentenbol', 'Boterham met beleg'],
+                    doel: null, producten: null, pakken: ['Banaan', 'Krentenbol', 'Boterham met beleg'],
                     waarom: 'Voor een korte inspanning heeft je lichaam genoeg voorraad. Een aparte maaltijd vooraf is niet nodig.' },
                   { vanafMin: 45 },
                 ],
@@ -598,15 +553,10 @@ window.INHOUD = {
                 doel: [{ stof: 'kh', perKg: [0.8, 1.2] }, { stof: 'eiwit', perKg: [0.2, 0.4] }],
                 waarom: 'Na het sporten heb je twee dingen nodig: koolhydraten om je voorraad weer aan te vullen en eiwit om je spieren te laten herstellen. Samen werkt dat het best, en in de eerste twee uur neemt je lichaam ze het snelst op.',
                 producten: [['chocomel', 1], ['banaan', 1], ['volkoren', 2], ['kipbeleg', 2], ['kwark', 1], ['krentenbol', 1], ['melk', 1], ['tonijn', 1], ['pindakaas', 1]],
-                recepten: [
-                  { naam: 'Mini pannenkoeken met yoghurt en appel', pagina: 'mini-pannenkoeken-met-yoghurt-en-appel', kh: 48, eiwit: 19, vet: 11, vezels: 6 },
-                  { naam: 'Kwarkpannenkoeken met banaan en bosvruchten', pagina: 'kwarkpannenkoeken-met-banaan-en-bosvruchten', kh: 40, eiwit: 18, vet: 8, vezels: 6 },
-                  { naam: 'Banaankwark met walnoten', pagina: 'banaankwark-met-walnoten', kh: 30, eiwit: 21, vet: 14, vezels: 2 },
-                ],
                 bijDuur: [
                   // Kort: geen aparte herstelportie (eigen afleiding, zie BRONNEN.md).
                   { vanafMin: 0, dan: 'hoef je niets apart te nemen. Eet je volgende gewone maaltijd, met een portie eiwit erbij.',
-                    doel: null, producten: null, recepten: null, pakken: ['Je gewone maaltijd', 'Kwark of yoghurt', 'Boterham met kipfilet of ei'],
+                    doel: null, producten: null, pakken: ['Je gewone maaltijd', 'Kwark of yoghurt', 'Boterham met kipfilet of ei'],
                     waarom: 'Na een korte inspanning is je voorraad nauwelijks aangesproken. Je gewone maaltijden vullen die vanzelf aan.' },
                   { vanafMin: 45 },
                   { vanafMin: 90, dan: 'eet of drink je zo snel als het lukt {doel}. Neem een uur later nog zo\'n portie en eet daarna een gewone maaltijd.',

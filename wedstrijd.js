@@ -615,8 +615,27 @@
         lezen.push(naam(t) + ' ' + waarde + (tel ? ' (' + tel + ')' : ''));
       });
       tek.setAttribute('aria-label', rij.kop + ', eerste naar laatste 10 minuten: ' + lezen.join('; '));
-      vak.append(maak('p', { class: 'wd-maat', tekst: rij.kop }), tek);
+      vak.append(maak('p', { class: 'wd-maat', tekst: rij.kop }), watIs(rij.kop), tek);
     });
+  }
+
+  // Bij elke maat van Volhouden één regel: wat het is. Gevonden op het begin van de kop.
+  var WAT = [
+    ['Loopsnelheid', 'De gemiddelde snelheid van de spelers in beeld. Lager aan het eind kan op vermoeidheid wijzen.'],
+    ['Tijd in het hoogste tempo', 'Het deel van de tijd dat spelers zo hard liepen als in de snelste 10% van deze wedstrijd.'],
+    ['Kansen', 'Het aantal schoten op de korf, omgerekend naar 10 minuten.'],
+    ['Doelpunt per aanval', 'Het deel van de aanvallen dat een doelpunt opleverde. Eronder: doelpunten van het aantal aanvallen.'],
+    ['Raak', 'Het deel van de schoten dat raak was. Eronder: doelpunten van het aantal schoten.'],
+    ['Rebound', 'Hoe vaak het team na een eigen misser de bal weer kreeg. Eronder: rebounds van het aantal missers.']
+  ];
+  function watIs(kop) {
+    var r = WAT.filter(function (x) { return kop.indexOf(x[0]) === 0; })[0];
+    return r ? maak('p', { class: 'wd-wat', tekst: r[1] }) : null;
+  }
+  function sleutels(regels) {
+    var ul = maak('ul', { class: 'wd-sleutels' });
+    regels.forEach(function (r) { ul.append(maak('li', {}, maak('i', { 'aria-hidden': 'true' }, r[0]), maak('span', { tekst: r[1] }))); });
+    return ul;
   }
 
   function tekenVolhouden(vak) {
@@ -625,37 +644,26 @@
     var hal = maak('div', { class: 'wd-halters' });
     vak.append(maak('section', { class: 'paneel', 'aria-labelledby': 'wd-k-vol' },
       maak('h2', { id: 'wd-k-vol', tekst: 'Houden ze het vol?' }),
-      maak('p', { class: 'wd-noot', tekst: 'De laatste 10 minuten van elke helft tegen de eerste 10.' }),
+      maak('p', { class: 'wd-noot', tekst: 'Hier vergelijk je elk team met zichzelf: de eerste 10 minuten van de twee helften samen tegen de laatste 10 minuten van de twee helften samen. Een verschil van een paar procent in één wedstrijd kan toeval zijn.' }),
       w.snelheid ? maak('h3', { class: 'dagkop', tekst: 'Loopsnelheid per 5 minuten (schatting)' }) : null,
-      w.snelheid ? maak('p', { class: 'wd-noot', tekst: 'Ingezoomd: de as begint niet bij 0.' }) : null,
       w.snelheid ? legenda() : null,
+      w.snelheid ? sleutels([
+        [maak('span', { class: 'wd-sleutel' }), 'een stip: de gemiddelde loopsnelheid in die 5 minuten, in km/u'],
+        [maak('span', { class: 'band' }), 'grijze band: de laatste 10 minuten van een helft'],
+        [maak('span', { class: 'streep' }), 'lijn in het midden: de rust'],
+        ['!', 'ingezoomd: de as begint niet bij 0, dus een verschil lijkt groter dan het is']
+      ]) : null,
       w.snelheid ? grafiek : null, w.snelheid ? uit : null,
       w.beginEind.length ? maak('h3', { class: 'dagkop', tekst: 'Eerste tegen laatste 10 minuten' }) : null,
-      w.beginEind.length ? maak('p', { class: 'wd-noot' },
-        maak('span', { class: 'wd-sleutel licht', 'aria-hidden': 'true' }), 'eerste 10  ',
-        maak('span', { class: 'wd-sleutel', 'aria-hidden': 'true' }), 'laatste 10 minuten van de helften') : null,
+      w.beginEind.length ? sleutels([
+        [maak('span', { class: 'wd-sleutel licht' }), 'open stip: de eerste 10 minuten van de helften'],
+        [maak('span', { class: 'wd-sleutel' }), 'volle stip: de laatste 10 minuten van de helften'],
+        ['→', 'pijl naar rechts: hoger aan het eind; naar links: lager'],
+        ['▲▼', 'bij lopen: hoeveel procent hoger of lager aan het eind dan aan het begin']
+      ]) : null,
       hal));
     if (w.snelheid) snelheid(grafiek, uit);
     halters(hal);
-  }
-
-  // ---------- Zo lees je het ----------
-
-  function lezen() {
-    var noten = w.lezen || [];
-    var id = 'wd-lezen-uit';
-    var lijst = maak('dl', { class: 'wd-lezen' });
-    noten.forEach(function (n) { lijst.append(maak('dt', { tekst: n[0] }), maak('dd', { tekst: n[1] })); });
-    var extra = maak('div', { class: 'extra', id: id, hidden: true }, lijst);
-    var knop = maak('button', {
-      type: 'button', class: 'meer', 'aria-expanded': 'false', 'aria-controls': id,
-      onclick: function () {
-        var open = extra.hidden;
-        extra.hidden = !open;
-        knop.setAttribute('aria-expanded', String(open));
-      }
-    }, maak('span', { tekst: 'Zo lees je het' }), maak('span', { class: 'pijl', 'aria-hidden': 'true' }));
-    return maak('section', { class: 'paneel wd-lees' }, knop, extra);
   }
 
   // ---------- Tekenen en kiezen ----------
@@ -669,7 +677,6 @@
       if (deel === 'overzicht') tekenOverzicht(vak);
       else if (deel === 'schoten') tekenSchoten(vak);
       else tekenVolhouden(vak);
-      vak.append(lezen());
     } catch (e) {
       // Een uitslag waar iets aan ontbreekt: liever een regel tekst dan een half scherm.
       vak.textContent = '';
