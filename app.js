@@ -1695,7 +1695,9 @@
   }
   function vastOp(datum) {
     var dag = weekdag(datum);
-    return vastLijst().filter(function (v) { return v.dag === dag; });
+    // Twee trainingen op één dag (dinsdag: eerst de ene, dan de teamtraining) staan op tijd.
+    return vastLijst().filter(function (v) { return v.dag === dag; })
+      .sort(function (a, b) { return String(a.tijd || '').localeCompare(String(b.tijd || '')); });
   }
   // De uitleg die een begeleider bij een vaste training op die dag zette, of null.
   function vastNootVan(v, datum) {
@@ -2279,17 +2281,8 @@
 
     $('#w-aantal').textContent = n;
     $('#w-eenheid').textContent = n === 1 ? 'dag bewogen' : 'dagen bewogen';
-    $('#zone').style.left = (doel.min / 7 * 100) + '%';
-    $('#zone').style.width = ((doel.max - doel.min) / 7 * 100) + '%';
-    $('#wijzer').style.left = (Math.min(n, 7) / 7 * 100) + '%';
-    var meter = $('#meter');
-    meter.dataset.stand = st;
-    meter.setAttribute('aria-label', n + ' van 7 dagen; de range is ' + doel.min + ' tot ' + doel.max + ' dagen');
-
-    var tekort = doel.min - n;
-    $('#w-stand').textContent = st === 'onder'
-      ? 'Nog ' + tekort + (tekort === 1 ? ' dag' : ' dagen') + ' en je zit in de range (' + doel.min + ' tot ' + doel.max + ' dagen).'
-      : doel[st];
+    // De meter met de range en de zin 'Nog 1 dag en je zit in de range' zijn op 15 december 2026
+    // weggehaald (JP): het aantal en de zeven stippen zeggen genoeg.
 
     var rij = $('#weekdagen');
     rij.textContent = '';
@@ -2330,17 +2323,15 @@
     }
     $('#v-sinds').textContent = 'Sinds ' + dagTekst(eerste) + ' · ' + weken.length + (weken.length === 1 ? ' week' : ' weken');
 
-    // De drie cijfers. Deze week telt bij 'in de range' pas mee als hij er al in zit.
+    // Twee cijfers: hoeveel trainingen, en hoeveel per week.
     var dagen = {};
     data.forEach(function (r) { dagen[r.datum] = true; });
     var aantal = Object.keys(dagen).length;
-    var telt = weken.filter(function (w, i) { return i < weken.length - 1 || w.n >= w.doel.min; });
-    var raak = telt.filter(function (w) { return stand(w.n, w.doel) === 'binnen'; }).length;
     var cijfers = $('#v-cijfers');
     cijfers.textContent = '';
+    cijfers.classList.add('twee');
     [[String(aantal), '', aantal === 1 ? 'training' : 'trainingen'],
-      [getal1(aantal / weken.length), '', 'per week'],
-      [telt.length ? String(raak) : '–', telt.length ? ' van ' + telt.length : '', 'weken in de range']].forEach(function (c) {
+      [getal1(aantal / weken.length), '', 'per week']].forEach(function (c) {
       cijfers.append(maak('div', { class: 'cijfer' },
         maak('b', null, c[0], c[1] ? maak('span', { class: 'van', tekst: c[1] }) : null),
         maak('small', { tekst: c[2] })));
@@ -2351,68 +2342,21 @@
   }
 
   // Een staaf per week, van de eerste week tot nu, met links de as (dagen) en als band de range.
-  // De kleur zegt of de week in de range viel; de gekozen week (eerst deze week) krijgt een
-  // lichte kolom en zijn getal, en staat eronder uitgeschreven. Bij veel weken schuift de rij
-  // opzij en staat deze week rechts in beeld. Tik op een staaf voor een andere week.
+  // Per week een regel met zeven stippen (ma tot zo), zoals bij 'Deze week': gevuld = gelogd.
+  // De laatste zes weken, de nieuwste bovenaan. (Tot 15 december 2026 stond hier een grafiek
+  // met staven, een band voor de range en drie kleuren; JP vond dat te veel.)
+  var WEKEN_TONEN = 6;
   function tekenWeken(weken) {
-    // De band is de range van nu; de kleur van een staaf volgt de range van die week zelf.
-    var doel = weekdoel();
-    var top = Math.max(doel.max + 1, Math.max.apply(null, weken.map(function (w) { return w.n; })));
-    var vak = $('#v-weken'), uit = $('#v-week-uit'), as = $('#v-as'), legenda = $('#v-legenda');
+    var vak = $('#v-weken');
     vak.textContent = '';
-    as.textContent = '';
-    var binnen = maak('div', { class: 'weken-binnen' });
-    // Hoe hoog een aantal dagen staat. Tekenvlak: 18 px boven (het getal) en 20 px onder (de maand).
-    function hoogte(v) { return 'calc(20px + (100% - 38px) * ' + (v / top) + ')'; }
-    for (var v = 0, stap = top > 4 ? 2 : 1; v <= top; v += stap) {
-      var lijn = maak('span', { class: 'wk-lijn' + (v ? '' : ' nul') });
-      lijn.style.bottom = hoogte(v);
-      binnen.append(lijn);
-      var tik = maak('span', { tekst: String(v) });
-      tik.style.bottom = hoogte(v);
-      as.append(tik);
-    }
-    // De band loopt een halve dag onder het minimum tot een halve dag boven het maximum,
-    // zodat de staven die erin vallen er ook echt in eindigen.
-    var band = maak('span', { class: 'band' });
-    band.style.bottom = hoogte(doel.min - 0.5);
-    band.style.height = 'calc((100% - 38px) * ' + ((doel.max - doel.min + 1) / top) + ')';
-    binnen.append(band);
-
-    var range = doel.min === doel.max ? doel.min + (doel.min === 1 ? ' dag' : ' dagen') : doel.min + ' tot ' + doel.max + ' dagen';
-    legenda.textContent = '';
-    [['binnen', range], ['boven', 'meer'], ['onder', 'minder']].forEach(function (l) {
-      legenda.append(maak('li', null, maak('i', { class: l[0], 'aria-hidden': 'true' }), l[1]));
-    });
-
-    var knoppen = [];
-    function toon(i) {
-      knoppen.forEach(function (k, j) { k.setAttribute('aria-pressed', String(j === i)); });
-      var w = weken[i];
+    weken.slice(-WEKEN_TONEN).reverse().forEach(function (w, i) {
+      var naam = i === 0 ? 'Deze week' : i === 1 ? 'Vorige week' : 'Week ' + weeknr(w.ma);
+      var stippen = maak('span', { class: 'wk-stippen', 'aria-hidden': 'true' });
+      DAGEN.forEach(function (d, j) { stippen.append(maak('i', { class: w.dagen[iso(plus(w.ma, j))] ? 'gedaan' : null })); });
       var namen = Object.keys(w.dagen).sort().map(weekdag).join(', ');
-      uit.textContent = '';
-      uit.append(maak('b', { tekst: i === weken.length - 1 ? 'Deze week' : 'Week ' + weeknr(w.ma) + ' (vanaf ' + kortDatum(iso(w.ma)) + ')' }),
-        ' ' + w.n + (w.n === 1 ? ' dag' : ' dagen') + (w.n ? ': ' + namen : ''));
-    }
-    var vorigeMaand = -1;
-    weken.forEach(function (w, i) {
-      var maand = plus(w.ma, 3).getMonth();   // de maand van de donderdag, zoals bij weeknummers
-      var staaf = maak('i');
-      staaf.style.height = (w.n / top * 100) + '%';
-      var k = maak('button', {
-        type: 'button', class: 'wk ' + stand(w.n, w.doel),
-        'aria-label': (i === weken.length - 1 ? 'deze week' : 'week ' + weeknr(w.ma)) + ': ' + w.n + (w.n === 1 ? ' dag' : ' dagen'),
-        onclick: function () { toon(i); }
-      },
-        maak('span', { class: 'wk-vlak' }, maak('b', { 'aria-hidden': 'true', tekst: String(w.n) }), staaf),
-        maak('small', { tekst: maand !== vorigeMaand ? MAANDEN[maand] : '' }));
-      vorigeMaand = maand;
-      knoppen.push(k);
-      binnen.append(k);
+      vak.append(maak('li', { 'aria-label': naam + ': ' + w.n + (w.n === 1 ? ' dag' : ' dagen') + (w.n ? ' (' + namen + ')' : '') },
+        maak('b', { tekst: naam }), stippen, maak('span', { class: 'wk-n', tekst: w.n + (w.n === 1 ? ' dag' : ' dagen') })));
     });
-    vak.append(binnen);
-    toon(weken.length - 1);
-    vak.scrollLeft = vak.scrollWidth;
   }
 
   // Per oefening: hoe vaak, het verloop in het klein en het laatste gewicht (of aantal).
@@ -2810,7 +2754,6 @@
   }
 
   function volgendeTekst(regels) {
-    var w = T.weken || [6, 8];
     var vandaag = iso(new Date());
     // Een testdag in de agenda gaat voor de datum uit inhoud.js.
     var gepland = volgendeTestdag();
@@ -2818,10 +2761,9 @@
     if (gepland) return 'Volgende testdag: ' + dagVol(gepland.datum) + (gepland.tijd ? ' om ' + gepland.tijd : '') + '.';
     if (/^\d{4}-\d{2}-\d{2}$/.test(T.volgende || '') && T.volgende >= vandaag) return 'Volgende testdag: ' + dagVol(T.volgende) + '.';
     var laatste = regels.map(function (r) { return r.datum; }).sort().pop();
-    if (!laatste) return 'Om de ' + w[0] + ' tot ' + w[1] + ' weken.';
-    var van = iso(plus(vanIso(laatste), w[0] * 7)), tot = iso(plus(vanIso(laatste), w[1] * 7));
-    if (tot < vandaag) return 'Laatste test ' + kortDatum(laatste) + '. De volgende is aan de beurt.';
-    return 'Volgende test tussen ' + kortDatum(van) + ' en ' + kortDatum(tot) + '.';
+    // Zonder geplande testdag staat er geen 'om de 6 tot 8 weken' meer (JP, 15 december 2026):
+    // alleen wanneer de laatste test was.
+    return laatste ? 'Laatste test: ' + kortDatum(laatste) + '.' : '';
   }
 
   // Het voorbeeld: vijf testdagen om de zeven weken, met vooruitgang en één mindere dag.
@@ -7284,7 +7226,10 @@
   function tekenSeizoen() {
     var z = KR.seizoen, vak = $('#k-seizoen');
     vak.textContent = '';
-    if (!z) return;
+    // De seizoensplanning staat sinds 15 december 2026 niet meer in de app (JP: te veel voor de
+    // spelers; het advies gaat als document mee). De fasen in inhoud.js blijven: begeleiders
+    // krijgen ze als voorstel bij het indelen van de periodes. Weer tonen: KR.seizoen.toon = true.
+    if (!z || !z.toon) return;
     var PT = B.periode || {};
     var club = periodesNu(), nu = periodeNu();
     var fasen = maak('ol', { class: 'fasen' });

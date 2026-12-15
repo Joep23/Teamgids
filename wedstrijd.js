@@ -333,8 +333,8 @@
         grafiek, uit,
         duel ? maak('h3', { class: 'dagkop', tekst: 'Per vak van vier' }) : null,
         duel ? maak('p', { class: 'wd-noot', tekst: 'Wie tegenover elkaar stond. 1 op … = een doelpunt uit zoveel aanvallen.' }) : null,
-        duel),
-      watValtOp());
+        duel));
+    // 'Wat valt op' staat sinds 15 december 2026 niet meer in het overzicht (JP); watValtOp() bestaat nog.
     voorsprong(grafiek, uit);
   }
 
@@ -452,7 +452,8 @@
       veld.textContent = '';
       vak20(veld, t);
       var s = w.schoten[t];
-      tal.textContent = s.stippen.length + ' van de ' + s.kansen + ' kansen staan op het vak; vol = doelpunt, open = mis.';
+      tal.textContent = s.stippen.length === s.kansen ? 'Alle ' + s.kansen + ' kansen staan op het vak.'
+        : s.stippen.length + ' van de ' + s.kansen + ' kansen staan op het vak; van de rest is de plek niet bekend.';
     }
     w.teams.forEach(function (t) {
       keus.append(maak('button', { type: 'button', 'data-team': t, onclick: function () { zet(t); } }, stip(t), naam(t)));
@@ -460,7 +461,12 @@
     vak.append(
       maak('section', { class: 'paneel', 'aria-labelledby': 'wd-k-waar' },
         maak('h2', { id: 'wd-k-waar', tekst: 'Waar wordt er geschoten?' }),
-        keus, veld, tal,
+        keus,
+        sleutels([
+          [maak('span', { class: 'wd-sleutel' }), 'raak (doelpunt)'],
+          [maak('span', { class: 'wd-sleutel licht' }), 'mis']
+        ], true),
+        veld, tal,
         maak('h3', { class: 'dagkop', tekst: 'Raak per afstand tot de paal' }),
         afstandTabel()),
       schotsoorten());
@@ -482,7 +488,7 @@
     var topY = Math.ceil((midden + ruimte * 1.1) / stapY) * stapY;
 
     var W = breedteVan(vak), H = 176;
-    var L = 26, R = 38, Tp = 10, O = 22;
+    var L = 30, R = 10, Tp = 10, O = 22;
     function x(m) { return L + m / einde * (W - L - R); }
     function y(v) { return Tp + (topY - v) / (topY - bodemY) * (H - Tp - O); }
 
@@ -525,14 +531,8 @@
         }
       }
     });
-    // de namen aan het eind van de lijnen niet over elkaar
-    einden.sort(function (a, b) { return a.y - b.y; });
-    for (var i = 1; i < einden.length; i++) if (einden[i].y - einden[i - 1].y < 12) {
-      var mid = (einden[i].y + einden[i - 1].y) / 2;
-      einden[i - 1].y = mid - 6;
-      einden[i].y = mid + 6;
-    }
-    einden.forEach(function (e) { tek.append(svg('text', { x: e.x + 8, y: e.y + 4, class: 'wd-label' }, e.t)); });
+    // De namen stonden tot 15 december 2026 ook aan het eind van de lijnen (DH, HKC), over de laatste
+    // stippen heen; de legenda boven de grafiek zegt al welke kleur wie is.
 
     var blokken = [];
     for (var bb = 0; bb < 2 * perHelft; bb++) if (punten[bb]) blokken.push(bb);
@@ -544,7 +544,7 @@
       punten.forEach(function (lijst, b) { (lijst || []).forEach(function (c) { c.setAttribute('r', b === blokken[k] ? 5.5 : 3.5); }); });
       if (k < 0) {
         richel.setAttribute('visibility', 'hidden');
-        uit.textContent = 'Eerste → laatste 10 minuten: ' + standaard + (drukste ? '. Drukste minuut, 1e → 2e helft: ' + drukste : '');
+        uit.textContent = (drukste ? 'Drukste minuut, 1e → 2e helft: ' + drukste + '. ' : '') + 'Tik op een stip voor de snelheid in die 5 minuten.';
         return;
       }
       var b = blokken[k], xm = x(b * blok + blok / 2);
@@ -632,8 +632,9 @@
     var r = WAT.filter(function (x) { return kop.indexOf(x[0]) === 0; })[0];
     return r ? maak('p', { class: 'wd-wat', tekst: r[1] }) : null;
   }
-  function sleutels(regels) {
-    var ul = maak('ul', { class: 'wd-sleutels' });
+  // rij: naast elkaar op één regel (een legenda), anders onder elkaar in een vak.
+  function sleutels(regels, rij) {
+    var ul = maak('ul', { class: 'wd-sleutels' + (rij ? ' rij' : '') });
     regels.forEach(function (r) { ul.append(maak('li', {}, maak('i', { 'aria-hidden': 'true' }, r[0]), maak('span', { tekst: r[1] }))); });
     return ul;
   }
@@ -644,23 +645,23 @@
     var hal = maak('div', { class: 'wd-halters' });
     vak.append(maak('section', { class: 'paneel', 'aria-labelledby': 'wd-k-vol' },
       maak('h2', { id: 'wd-k-vol', tekst: 'Houden ze het vol?' }),
-      maak('p', { class: 'wd-noot', tekst: 'Hier vergelijk je elk team met zichzelf: de eerste 10 minuten van de twee helften samen tegen de laatste 10 minuten van de twee helften samen. Een verschil van een paar procent in één wedstrijd kan toeval zijn.' }),
-      w.snelheid ? maak('h3', { class: 'dagkop', tekst: 'Loopsnelheid per 5 minuten (schatting)' }) : null,
+      maak('p', { class: 'wd-noot', tekst: 'Lopen en scoren de teams aan het eind van een helft anders dan aan het begin? Elk team wordt met zichzelf vergeleken.' }),
+      w.snelheid ? maak('h3', { class: 'dagkop', tekst: 'Loopsnelheid per 5 minuten' }) : null,
       w.snelheid ? legenda() : null,
+      w.snelheid ? grafiek : null,
       w.snelheid ? sleutels([
-        [maak('span', { class: 'wd-sleutel' }), 'een stip: de gemiddelde loopsnelheid in die 5 minuten, in km/u'],
-        [maak('span', { class: 'band' }), 'grijze band: de laatste 10 minuten van een helft'],
-        [maak('span', { class: 'streep' }), 'lijn in het midden: de rust'],
-        ['!', 'ingezoomd: de as begint niet bij 0, dus een verschil lijkt groter dan het is']
-      ]) : null,
-      w.snelheid ? grafiek : null, w.snelheid ? uit : null,
+        [maak('span', { class: 'wd-sleutel' }), 'gemiddelde snelheid in 5 minuten (km/u)'],
+        [maak('span', { class: 'band' }), 'laatste 10 minuten van een helft']
+      ], true) : null,
+      w.snelheid ? maak('p', { class: 'wd-noot', tekst: 'De as begint niet bij 0: een klein verschil lijkt daardoor groter.' }) : null,
+      w.snelheid ? uit : null,
       w.beginEind.length ? maak('h3', { class: 'dagkop', tekst: 'Eerste tegen laatste 10 minuten' }) : null,
+      w.beginEind.length ? maak('p', { class: 'wd-noot', tekst: 'De eerste 10 minuten van beide helften samen, tegen de laatste 10 minuten van beide helften samen.' }) : null,
       w.beginEind.length ? sleutels([
-        [maak('span', { class: 'wd-sleutel licht' }), 'open stip: de eerste 10 minuten van de helften'],
-        [maak('span', { class: 'wd-sleutel' }), 'volle stip: de laatste 10 minuten van de helften'],
-        ['→', 'pijl naar rechts: hoger aan het eind; naar links: lager'],
-        ['▲▼', 'bij lopen: hoeveel procent hoger of lager aan het eind dan aan het begin']
-      ]) : null,
+        [maak('span', { class: 'wd-sleutel licht' }), 'eerste 10 minuten'],
+        [maak('span', { class: 'wd-sleutel' }), 'laatste 10 minuten'],
+        ['▲▼', 'hoger of lager aan het eind']
+      ], true) : null,
       hal));
     if (w.snelheid) snelheid(grafiek, uit);
     halters(hal);
