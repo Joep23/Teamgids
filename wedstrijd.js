@@ -177,7 +177,8 @@
     var half = w.helftMinuten || 25, einde = 2 * half;
     var marges = goals.map(function (g) { return g.stand[0] - g.stand[1]; });
     var laag = Math.min(Math.min.apply(null, marges), -1), hoog = Math.max(Math.max.apply(null, marges), 1);
-    var reeks = w.reeks;
+    // De langste reeks (bijvoorbeeld 'HKC: 4 op rij') staat er sinds 15 december 2026 niet meer bij: JP wilde hem weg.
+    var reeks = null;
     var ruimte = [1.3, 1.3];                       // boven (eerste team) en onder (tweede team)
     if (reeks) ruimte[reeks.team === team(0) ? 0 : 1] = 2.4;
     var boven = hoog + ruimte[0], onder = laag - ruimte[1];
