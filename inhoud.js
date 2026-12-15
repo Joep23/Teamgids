@@ -360,9 +360,23 @@ window.INHOUD = {
             id: 'drinken',
             wanneer: 'De hele dag',
             als: 'je vandaag niet sport',
-            dan: 'blijf je drinken: neem je drinkfles mee en vul hem op vaste momenten bij.',
-            waarom: 'Op rustdagen werd in de dagboeken het minst gedronken.',
-            pakken: ['Drinkfles', 'Water bij elke maaltijd'],
+            // Ten minste 1,4 liter (vrouwen) en 1,4 tot 1,8 liter (mannen) drinken per dag, al het drinken
+            // bij elkaar; donkere urine als aanwijzing voor te weinig: Voedingscentrum (z.d.), Vochtbalans,
+            // nagelezen op 15 december 2026. Lichtgeel als teken van genoeg: Thomas e.a. (2016), p. 24.
+            dan: 'drink je verspreid over de dag ten minste 1,4 liter (vrouwen) of 1,4 tot 1,8 liter (mannen). Zo meet je het zelf: is je urine lichtgeel, dan zit je goed. Is hij donker, drink dan meer.',
+            waarom: 'Dit is al het drinken van de dag bij elkaar: water, thee, koffie en melk tellen mee. Op een warme dag of als je veel zweet heb je meer nodig. De kleur van je urine is een aanwijzing; ook andere dingen kunnen de kleur veranderen.',
+            pakken: ['Drinkfles van een halve liter: drie keer leeg is 1,5 liter', 'Een glas water bij elke maaltijd', 'Thee of koffie telt mee'],
+          },
+          {
+            id: 'koolhydraten',
+            wanneer: 'Bij de maaltijden',
+            als: 'je vandaag niet traint',
+            // 3 tot 5 g per kg op een lichte dag tegen 5 tot 7 g per kg op een dag met ongeveer een uur
+            // sport: Thomas e.a. (2016), tabel 1.
+            dan: 'eet je over de hele dag {doel}: minder dan op een trainingsdag.',
+            doel: { stof: 'kh', perKg: [3, 5] },
+            waarom: 'Koolhydraten zijn de brandstof voor het sporten. Op een dag zonder training verbruik je minder, dus heb je er minder van nodig dan op een trainingsdag (5 tot 7 gram per kilo). Je eet dus gewoon je maaltijden, met kleinere porties brood, pasta of rijst.',
+            producten: [['volkoren', 2], ['havermout', 1], ['pasta', 2], ['rijst', 2], ['aardappel', 2], ['banaan', 1]],
           },
           {
             id: 'eiwit',
@@ -415,7 +429,7 @@ window.INHOUD = {
                 doel: { stof: 'vocht', perKg: [5, 10] },
                 // 5 tot 10 ml per kg: Thomas e.a. (2016). Niets extra als je al genoeg hebt gedronken:
                 // McDermott e.a. (2017), NATA-standpunt over vocht.
-                waarom: 'Wie met een vochttekort begint, presteert minder. Op rustdagen werd in de dagboeken het minst gedronken, dus kijk vandaag even of je genoeg hebt gehad. Lichtgele urine is het teken dat je genoeg hebt gedronken.',
+                waarom: 'Wie met een vochttekort begint, presteert minder. Lichtgele urine is het teken dat je genoeg hebt gedronken.',
                 producten: [['water', 2], ['bidon', 1]],
               },
               {

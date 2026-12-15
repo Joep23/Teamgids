@@ -544,7 +544,8 @@
       punten.forEach(function (lijst, b) { (lijst || []).forEach(function (c) { c.setAttribute('r', b === blokken[k] ? 5.5 : 3.5); }); });
       if (k < 0) {
         richel.setAttribute('visibility', 'hidden');
-        uit.textContent = (drukste ? 'Drukste minuut, 1e → 2e helft: ' + drukste + '. ' : '') + 'Tik op een stip voor de snelheid in die 5 minuten.';
+        // De drukste minuut stond hier tot 15 december 2026 (JP: dat haal je zelf uit de grafiek).
+        uit.textContent = 'Tik op een stip voor de snelheid in die 5 minuten.';
         return;
       }
       var b = blokken[k], xm = x(b * blok + blok / 2);
@@ -653,7 +654,6 @@
         [maak('span', { class: 'wd-sleutel' }), 'gemiddelde snelheid in 5 minuten (km/u)'],
         [maak('span', { class: 'band' }), 'laatste 10 minuten van een helft']
       ], true) : null,
-      w.snelheid ? maak('p', { class: 'wd-noot', tekst: 'De as begint niet bij 0: een klein verschil lijkt daardoor groter.' }) : null,
       w.snelheid ? uit : null,
       w.beginEind.length ? maak('h3', { class: 'dagkop', tekst: 'Eerste tegen laatste 10 minuten' }) : null,
       w.beginEind.length ? maak('p', { class: 'wd-noot', tekst: 'De eerste 10 minuten van beide helften samen, tegen de laatste 10 minuten van beide helften samen.' }) : null,

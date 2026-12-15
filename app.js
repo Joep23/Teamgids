@@ -1326,6 +1326,12 @@
     // De meetlijn zakt van 40% naar 90% van het scherm, zodat de bal de korf altijd haalt.
     var f = Math.min(1, Math.max(0, -kader.top / Math.max(1, kader.height - hv)));
     var y = Math.min(yEind, Math.max(yBegin, hv * (0.4 + 0.5 * f) - kader.top));
+    // Een korte route (rustdag) op een hoog scherm: de pagina is dan op voordat de meetlijn het eind
+    // haalt, en de bal bleef halverwege steken. In het laatste halve scherm scrollen loopt de bal
+    // daarom hoe dan ook door tot de korf; kan de pagina niet scrollen, dan ligt hij er meteen in.
+    var ruimte = document.documentElement.scrollHeight - hv;
+    var bodem = ruimte <= 1 ? 1 : Math.min(1, Math.max(0, (window.scrollY - (ruimte - Math.min(ruimte, hv * 0.5))) / Math.min(ruimte, hv * 0.5)));
+    y += (yEind - y) * bodem;
     var z = zoekIn(padY, y);
     return padL[z.i] + z.f * (padL[z.i + 1] - padL[z.i]);
   }
@@ -2094,20 +2100,33 @@
     return form;
   }
 
+  var AFGELAST = /^\s*gaat niet door/i;
+
   // Een vaste training op een dag, met de korte uitleg die een begeleider erbij zette
   // (bijvoorbeeld 'zaal 2' of 'neem je hardloopschoenen mee'). metDag: in de lijst met alles.
   function vastKaart(v, datum, vandaag, metDag) {
     var noot = vastNootVan(v, datum);
     var mag = magOverzicht() && datum >= vandaag && /^\d{2}:\d{2}$/.test(v.tijd || '');
-    return maak('div', { class: 'vast-regel' },
+    // Afgelast: de uitleg begint met 'Gaat niet door' (de knop zet dat erin; wat erachter staat is de reden).
+    // Zo hoeft het script bij het Sheet er niets voor te kennen.
+    var weg = !!noot && AFGELAST.test(noot.opmerking);
+    var rest = weg ? noot.opmerking.replace(AFGELAST, '').replace(/^[\s:.,;–-]+/, '') : (noot ? noot.opmerking : '');
+    function zet(tekst, klaar) {
+      doe({ soort: 'vast-noot', datum: datum, tijd: v.tijd, training: v.naam, team: v.team || '', opmerking: tekst }, klaar);
+    }
+    return maak('div', { class: 'vast-regel' + (weg ? ' afgelast' : '') },
       maak('span', { class: 'vast-kop', tekst: (metDag ? dagTekst(datum) + ' · ' : '') + v.naam + (v.tijd ? ' om ' + v.tijd : '') }),
-      noot ? maak('p', { class: 'sessie-noot', tekst: noot.opmerking }) : null,
+      weg ? maak('span', { class: 'vast-weg', tekst: 'Gaat niet door' }) : null,
+      rest ? maak('p', { class: 'sessie-noot', tekst: rest }) : null,
       mag ? watInvoer('vast|' + datum + '|' + v.tijd + '|' + (v.team || ''), noot ? noot.opmerking : '',
-        { link: 'Uitleg erbij zetten', label: 'Uitleg bij de training', voorbeeld: 'Bijvoorbeeld: zaal 2, neem hardloopschoenen mee' },
-        function (tekst) {
-          doe({ soort: 'vast-noot', datum: datum, tijd: v.tijd, training: v.naam, team: v.team || '', opmerking: tekst },
-            tekst ? 'Opgeslagen' : 'Uitleg weggehaald');
-        }) : null);
+        { link: 'Uitleg of andere tijd erbij zetten', label: 'Uitleg bij de training', voorbeeld: 'Bijvoorbeeld: begint om 20:30, zaal 2' },
+        function (tekst) { zet(tekst, tekst ? 'Opgeslagen' : 'Uitleg weggehaald'); }) : null,
+      mag && !(watBewerk && watBewerk.id === 'vast|' + datum + '|' + v.tijd + '|' + (v.team || '')) ? maak('button', { type: 'button', class: 'link wat-link',
+        tekst: weg ? 'Gaat toch door' : 'Gaat niet door',
+        onclick: function () {
+          if (weg) zet('', 'De training gaat weer door');
+          else if (window.confirm(v.naam + ' op ' + dagTekst(datum) + ' gaat niet door?')) zet('Gaat niet door', 'Afgelast: het team ziet het in de agenda');
+        } }) : null);
   }
 
   // Bij een testdag: welke testen, en voor een begeleider de knop om ze te kiezen.
@@ -2320,6 +2339,10 @@
     var weken = [];
     for (var ma = maandag(vanIso(eerste)), nu = maandag(new Date()); ma <= nu; ma = plus(ma, 7)) {
       weken.push({ ma: ma, n: Object.keys(dagenIn(data, ma)).length, dagen: dagenIn(data, ma), doel: weekdoelVan(ma) });
+      // Per dag hoe zwaar de training voelde (1 tot 10): het gemiddelde van wat er die dag gelogd is.
+      Object.keys(weken[weken.length - 1].dagen).forEach(function (d) {
+        weken[weken.length - 1].dagen[d] = zwaarteGem(data.filter(function (r) { return r.datum === d; })) || true;
+      });
     }
     $('#v-sinds').textContent = 'Sinds ' + dagTekst(eerste) + ' · ' + weken.length + (weken.length === 1 ? ' week' : ' weken');
 
@@ -2329,9 +2352,13 @@
     var aantal = Object.keys(dagen).length;
     var cijfers = $('#v-cijfers');
     cijfers.textContent = '';
-    cijfers.classList.add('twee');
-    [[String(aantal), '', aantal === 1 ? 'training' : 'trainingen'],
-      [getal1(aantal / weken.length), '', 'per week']].forEach(function (c) {
+    var zw = zwaarteGem(data);
+    cijfers.classList.toggle('twee', !zw);
+    var rij = [[String(aantal), '', aantal === 1 ? 'training' : 'trainingen'],
+      [getal1(aantal / weken.length), '', 'per week']];
+    if (zw) rij.push([getal1(zw), '', 'zwaarte (1 tot 10)']);
+    $('#v-weken-noot').hidden = !zw;
+    rij.forEach(function (c) {
       cijfers.append(maak('div', { class: 'cijfer' },
         maak('b', null, c[0], c[1] ? maak('span', { class: 'van', tekst: c[1] }) : null),
         maak('small', { tekst: c[2] })));
@@ -2352,10 +2379,15 @@
     weken.slice(-WEKEN_TONEN).reverse().forEach(function (w, i) {
       var naam = i === 0 ? 'Deze week' : i === 1 ? 'Vorige week' : 'Week ' + weeknr(w.ma);
       var stippen = maak('span', { class: 'wk-stippen', 'aria-hidden': 'true' });
-      DAGEN.forEach(function (d, j) { stippen.append(maak('i', { class: w.dagen[iso(plus(w.ma, j))] ? 'gedaan' : null })); });
-      var namen = Object.keys(w.dagen).sort().map(weekdag).join(', ');
+      // In de stip van een trainingsdag staat hoe zwaar hij voelde; de kleur loopt mee (licht, middel, zwaar).
+      DAGEN.forEach(function (d, j) {
+        var z = w.dagen[iso(plus(w.ma, j))];
+        var cijfer = typeof z === 'number' ? Math.round(z) : 0;
+        stippen.append(maak('i', { class: !z ? null : 'gedaan' + (cijfer ? (cijfer >= 8 ? ' zwaar' : cijfer >= 5 ? ' middel' : ' licht') : ''), tekst: cijfer ? String(cijfer) : '' }));
+      });
+      var namen = Object.keys(w.dagen).sort().map(function (d) { return weekdag(d) + (typeof w.dagen[d] === 'number' ? ' zwaarte ' + Math.round(w.dagen[d]) : ''); }).join(', ');
       vak.append(maak('li', { 'aria-label': naam + ': ' + w.n + (w.n === 1 ? ' dag' : ' dagen') + (w.n ? ' (' + namen + ')' : '') },
-        maak('b', { tekst: naam }), stippen, maak('span', { class: 'wk-n', tekst: w.n + (w.n === 1 ? ' dag' : ' dagen') })));
+        maak('b', { tekst: naam }), stippen, maak('span', { class: 'wk-n', tekst: w.n + '×' })));
     });
   }
 

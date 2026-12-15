@@ -1042,13 +1042,17 @@ mark { background: #ffeeb8; color: inherit; border-radius: 4px; padding: 0 2px; 
 .cijfers.twee { grid-template-columns: repeat(2, 1fr); }
 /* Voortgang per week: een regel met zeven stippen, zoals bij 'Deze week' */
 .wk-rijen { list-style: none; margin: 8px 0 0; padding: 0; }
-.wk-rijen li { display: grid; grid-template-columns: minmax(0, 1fr) auto 62px; align-items: center; gap: 12px; padding: 9px 0; border-top: 1px solid var(--lijn); font-size: .9rem; }
+.wk-noot { margin: 2px 0 0; font-size: .82rem; color: var(--inkt-2); line-height: 1.35; }
+.wk-rijen li { display: grid; grid-template-columns: minmax(0, 1fr) auto 26px; align-items: center; gap: 12px; padding: 9px 0; border-top: 1px solid var(--lijn); font-size: .9rem; }
 .wk-rijen li:first-child { border-top: 0; }
 .wk-rijen b { font-weight: 750; }
 .wk-rijen li:not(:first-child) b { font-weight: 650; color: var(--inkt-2); }
-.wk-stippen { display: flex; gap: 5px; }
-.wk-stippen i { width: 14px; height: 14px; border-radius: 50%; border: 2px solid var(--lijn); }
-.wk-stippen .gedaan { background: var(--goed); border-color: var(--goed); }
+.wk-stippen { display: flex; gap: 3px; }
+.wk-stippen i { box-sizing: border-box; width: 21px; height: 21px; border-radius: 50%; border: 2px solid var(--lijn); display: inline-flex; align-items: center; justify-content: center; font-style: normal; font-size: .68rem; font-weight: 800; font-variant-numeric: tabular-nums; line-height: 1; }
+.wk-stippen .gedaan { background: var(--goed); border-color: var(--goed); color: #fff; }
+.wk-stippen .gedaan.licht { background: #d3efdf; border-color: #d3efdf; color: #0f5a3a; }
+.wk-stippen .gedaan.middel { background: #f7c41f; border-color: #f7c41f; color: #3d2e00; }
+.wk-stippen .gedaan.zwaar { background: #c9501c; border-color: #c9501c; color: #fff; }
 .wk-n { text-align: right; font-weight: 700; font-variant-numeric: tabular-nums; color: var(--inkt-2); }
 .cijfer { padding: 10px 10px 9px; border-radius: 14px; background: var(--zand); min-width: 0; }
 .cijfer b { display: block; font-size: 1.55rem; font-weight: 850; line-height: 1.1; }
@@ -1557,6 +1561,8 @@ a.knop { display: inline-flex; align-items: center; justify-content: center; tex
 
 /* Agenda: uitleg bij een vaste training, en de testen van een testdag. */
 .vast-regel .vast-kop { display: block; }
+.vast-regel.afgelast .vast-kop { text-decoration: line-through; color: var(--inkt-2); }
+.vast-weg { display: inline-block; margin-top: 4px; padding: 2px 9px; border-radius: 999px; background: #ffe3d3; color: #8a3410; font-size: .78rem; font-weight: 800; }
 .vast-regel .sessie-noot { font-weight: 400; }
 .vast-regel .wat-link { margin-top: 4px; font-weight: 600; }
 .vast-regel .sessie-wat { font-weight: 400; }
