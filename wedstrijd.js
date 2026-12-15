@@ -102,8 +102,25 @@
       vak.append(maak('button', {
         type: 'button', class: 'wd-chip', 'aria-pressed': String(x === w),
         onclick: function () { kies(x.id); }
-      }, maak('span', { tekst: 'tegen ' + ((x.namen && x.namen[tegen]) || tegen) }), datum ? maak('small', { tekst: datum }) : null));
+      }, maak('span', { tekst: 'tegen ' + ((x.namen && x.namen[tegen]) || tegen) }), datum ? maak('small', { tekst: datum }) : null,
+        x.concept ? maak('small', { class: 'wd-concept-merk', tekst: 'nog niet zichtbaar' }) : null));
     });
+  }
+
+  // Een concept (nieuw uit de analyse) zien alleen begeleiders, tot een van hen het aan het team
+  // laat zien. Wat de knop doet, zet app.js met concept().
+  var conceptActie = null;
+  function tekenConcept() {
+    var vak = $('#wd-concept');
+    if (!vak) return;
+    vak.textContent = '';
+    vak.hidden = !w.concept;
+    if (!w.concept) return;
+    vak.append(maak('p', { tekst: T.concept || 'Alleen begeleiders zien deze wedstrijd. Kijk hem na en laat hem dan aan het team zien.' }));
+    if (conceptActie) {
+      vak.append(maak('button', { type: 'button', class: 'knop smal', tekst: T.conceptKnop || 'Laat het team zien',
+        onclick: function () { conceptActie(w); } }));
+    }
   }
 
   function tekenScore() {
@@ -455,15 +472,19 @@
   function snelheid(vak, uit) {
     var s = w.snelheid;
     var blok = s.blokMinuten, half = s.helftMinuten, perHelft = Math.round(half / blok), einde = 2 * half;
-    var hoogste = 0;
-    w.teams.forEach(function (t) { Object.keys(s.teams[t] || {}).forEach(function (k) { hoogste = Math.max(hoogste, s.teams[t][k]); }); });
-    var stapY = hoogste * 1.25 > 10 ? 4 : 2;
-    var topY = Math.ceil(hoogste * 1.25 / stapY) * stapY;
+    var hoogste = 0, laagste = Infinity;
+    w.teams.forEach(function (t) { Object.keys(s.teams[t] || {}).forEach(function (k) { hoogste = Math.max(hoogste, s.teams[t][k]); laagste = Math.min(laagste, s.teams[t][k]); }); });
+    // Ingezoomd: de as loopt rond de waarden en begint niet bij nul, anders is een verschil van een paar
+    // procent niet te zien. De ruimte is minstens 12% van de hoogste waarde, zodat gelijk er gelijk uit blijft zien.
+    var ruimte = Math.max(hoogste - laagste, 0.12 * hoogste, 0.5), midden = (hoogste + laagste) / 2;
+    var stapY = ruimte * 2.2 > 4 ? 1 : 0.5;
+    var bodemY = Math.max(0, Math.floor((midden - ruimte * 1.1) / stapY) * stapY);
+    var topY = Math.ceil((midden + ruimte * 1.1) / stapY) * stapY;
 
     var W = breedteVan(vak), H = 176;
     var L = 26, R = 38, Tp = 10, O = 22;
     function x(m) { return L + m / einde * (W - L - R); }
-    function y(v) { return Tp + (topY - v) / topY * (H - Tp - O); }
+    function y(v) { return Tp + (topY - v) / (topY - bodemY) * (H - Tp - O); }
 
     var tek = svg('svg', {
       width: W, height: H, viewBox: '0 0 ' + W + ' ' + H, class: 'wd-svg', role: 'img', tabindex: '0',
@@ -474,9 +495,9 @@
       tek.append(svg('rect', { x: x(h * half - 10), y: Tp, width: x(h * half) - x(h * half - 10), height: H - Tp - O, class: 'wd-laatste' }));
       tek.append(svg('text', { x: (x(h * half - 10) + x(h * half)) / 2, y: H - O - 6, 'text-anchor': 'middle', class: 'wd-veldtekst' }, 'laatste 10'));
     }
-    for (var v = 0; v <= topY + 1e-9; v += stapY) {
+    for (var v = bodemY; v <= topY + 1e-9; v += stapY) {
       tek.append(svg('line', { x1: L, x2: x(einde), y1: y(v), y2: y(v), class: v === 0 ? 'wd-nul' : 'wd-raster' }));
-      tek.append(svg('text', { x: L - 7, y: y(v) + 4, 'text-anchor': 'end', class: 'wd-as' }, String(v)));
+      tek.append(svg('text', { x: L - 7, y: y(v) + 4, 'text-anchor': 'end', class: 'wd-as' }, getal(v, stapY < 1 ? 1 : 0)));
     }
     for (var m = 0; m <= einde; m += 10) tek.append(svg('text', { x: x(m), y: H - 5, 'text-anchor': 'middle', class: 'wd-as' }, String(m)));
     tek.append(svg('line', { x1: x(half), x2: x(half), y1: Tp, y2: H - O, class: 'wd-rustlijn' }));
@@ -516,11 +537,16 @@
     var blokken = [];
     for (var bb = 0; bb < 2 * perHelft; bb++) if (punten[bb]) blokken.push(bb);
     var standaard = w.teams.map(function (t) { return t + ' ' + (s.tekst[t] || '–'); }).join(' · ');
+    var drukste = s.drukste ? w.teams.filter(function (t) { return s.drukste[t]; }).map(function (t) { return t + ' ' + s.drukste[t]; }).join(' · ') : '';
     var gekozen = -1;
     function toon(k) {
       gekozen = k;
       punten.forEach(function (lijst, b) { (lijst || []).forEach(function (c) { c.setAttribute('r', b === blokken[k] ? 5.5 : 3.5); }); });
-      if (k < 0) { richel.setAttribute('visibility', 'hidden'); uit.textContent = 'Eerste → laatste 10 minuten: ' + standaard; return; }
+      if (k < 0) {
+        richel.setAttribute('visibility', 'hidden');
+        uit.textContent = 'Eerste → laatste 10 minuten: ' + standaard + (drukste ? '. Drukste minuut, 1e → 2e helft: ' + drukste : '');
+        return;
+      }
       var b = blokken[k], xm = x(b * blok + blok / 2);
       richel.setAttribute('x1', xm);
       richel.setAttribute('x2', xm);
@@ -557,7 +583,9 @@
       var hoogste = 0;
       Object.keys(rij.teams).forEach(function (t) { hoogste = Math.max(hoogste, rij.teams[t].a, rij.teams[t].b); });
       hoogste = hoogste || 1;
-      function x(v) { return baan[0] + v / hoogste / 1.08 * (baan[1] - baan[0]); }
+      // rij.zoom: een ingezoomde baan (loopsnelheid, hoogste tempo), met het verschil in procenten erbij
+      var van = rij.zoom ? rij.zoom[0] : 0, tot_ = rij.zoom ? rij.zoom[1] : hoogste * 1.08;
+      function x(v) { return baan[0] + (v - van) / (tot_ - van) * (baan[1] - baan[0]); }
       var regelH = 40, H = w.teams.length * regelH;
       var tek = svg('svg', { width: W, height: H, viewBox: '0 0 ' + W + ' ' + H, class: 'wd-svg', role: 'img' });
       var lezen = [];
@@ -581,8 +609,8 @@
         }
         tek.append(svg('circle', { cx: xb, cy: y, r: 5.5, class: 'wd-punt ' + kant(t) }));
         var waarde = r.tekst;   // afgerond zoals op de poster
-        tek.append(svg('text', { x: tekstX, y: r.n_a ? y : y + 4, class: 'wd-waarde-svg' }, waarde));
-        var tel = r.n_a ? r.teller_a + ' van ' + r.n_a + ' → ' + r.teller_b + ' van ' + r.n_b : '';
+        var tel = r.n_a ? r.teller_a + ' van ' + r.n_a + ' → ' + r.teller_b + ' van ' + r.n_b : (r.verschil || '');
+        tek.append(svg('text', { x: tekstX, y: tel ? y : y + 4, class: 'wd-waarde-svg' }, waarde));
         if (tel) tek.append(svg('text', { x: tekstX, y: y + 14, class: 'wd-veldtekst' }, tel));
         lezen.push(naam(t) + ' ' + waarde + (tel ? ' (' + tel + ')' : ''));
       });
@@ -599,6 +627,7 @@
       maak('h2', { id: 'wd-k-vol', tekst: 'Houden ze het vol?' }),
       maak('p', { class: 'wd-noot', tekst: 'De laatste 10 minuten van elke helft tegen de eerste 10.' }),
       w.snelheid ? maak('h3', { class: 'dagkop', tekst: 'Loopsnelheid per 5 minuten (schatting)' }) : null,
+      w.snelheid ? maak('p', { class: 'wd-noot', tekst: 'Ingezoomd: de as begint niet bij 0.' }) : null,
       w.snelheid ? legenda() : null,
       w.snelheid ? grafiek : null, w.snelheid ? uit : null,
       w.beginEind.length ? maak('h3', { class: 'dagkop', tekst: 'Eerste tegen laatste 10 minuten' }) : null,
@@ -654,6 +683,7 @@
     staat.id = w.id;
     bewaar(staat);
     tekenKeus();
+    tekenConcept();
     tekenScore();
     tekenDeel();
   }
@@ -695,6 +725,14 @@
       LIJST = goed.length ? goed : VAST;
       if (gebouwd && LIJST.length && !$('#wedstrijd').hidden) kies(w ? w.id : staat.id);
     },
+    // Een bepaalde wedstrijd laten zien (app.js, Bekijken in het beheer).
+    kies: function (id) {
+      if (!LIJST.length) return;
+      bouw();
+      kies(id);
+    },
+    // Wat 'Laat het team zien' bij een concept doet (app.js).
+    concept: function (f) { conceptActie = f; },
     // Wordt aangeroepen als het scherm in beeld komt (app.js, toon).
     toon: function () {
       if (!LIJST.length) return;

@@ -45,6 +45,22 @@
           <label class="veld" for="wie-bcode">Begeleiderscode</label>
           <input type="text" id="wie-bcode" autocomplete="off" autocapitalize="off" spellcheck="false" maxlength="40">
         </div>
+        <fieldset class="wie-lijf">
+          <legend>Voor je voeding</legend>
+          <p class="hulp" id="wie-lijf-hulp"></p>
+          <div class="wie-lijf-rij">
+            <label for="wie-gewicht">Gewicht <span><input type="number" id="wie-gewicht" inputmode="numeric" step="1"> kg</span></label>
+            <label for="wie-lengte">Lengte <span><input type="number" id="wie-lengte" inputmode="numeric" step="1"> cm</span></label>
+            <label for="wie-leeftijd">Leeftijd <span><input type="number" id="wie-leeftijd" inputmode="numeric" step="1"> jaar</span></label>
+            <label for="wie-geslacht">Geslacht
+              <select id="wie-geslacht">
+                <option value="">Kies</option>
+                <option value="v">Vrouw</option>
+                <option value="m">Man</option>
+              </select>
+            </label>
+          </div>
+        </fieldset>
         <p class="wie-fout" id="wie-fout" role="alert" hidden></p>
         <button type="submit" class="knop vol" id="wie-knop">Aan de slag</button>
       </form>
@@ -65,10 +81,7 @@
       </div>
 
       <div id="deel-schema">
-      <div class="instel">
-        <label class="instel-kop" for="gewicht">Jouw gewicht <output id="gewicht-uit" for="gewicht"></output></label>
-        <input type="range" id="gewicht" step="1">
-      </div>
+      <p class="gegevens" id="v-gegevens"></p>
 
       <p class="blok-label" id="tak-label">Wat voor dag is het?</p>
       <div class="takken plak" id="takken" role="group" aria-labelledby="tak-label"></div>
@@ -195,13 +208,16 @@
         <section class="paneel" aria-labelledby="k-log">
           <h2 id="k-log">Krachttraining</h2>
           <div class="eigen-schema" id="k-eigen" hidden></div>
+          <div class="fase-nu" id="k-fase" hidden></div>
           <div class="dagkeus" id="k-dagen" role="group" aria-label="Welke training"></div>
           <p class="k-thema" id="k-thema"></p>
           <div class="k-warming" id="k-warming"></div>
           <ol class="schema" id="k-lijst"></ol>
           <p class="klein" id="k-noot"></p>
+          <p id="k-wijzig" hidden></p>
           <button type="button" class="knop vol" id="k-naar-log">Deze training loggen</button>
           <div class="k-seizoen" id="k-seizoen"></div>
+          <div class="k-seizoen" id="k-begrippen"></div>
         </section>
       </div>
 
@@ -279,12 +295,13 @@
         <section class="paneel" aria-labelledby="k-testen">
           <h2 id="k-testen">Jouw testen</h2>
           <p class="v-sinds" id="tst-volgende"></p>
+          <div id="tst-beg"></div>
           <div class="voorbeeldbalk" id="tst-voorbeeld" hidden>
             <span>Voorbeeld met verzonnen getallen</span>
             <button type="button" class="link" id="tst-sluit-voorbeeld">Sluiten</button>
           </div>
           <div class="v-leeg" id="tst-leeg">
-            <p class="leeg">Nog geen uitslagen. Vul hieronder je eerste testdag in.</p>
+            <p class="leeg" id="tst-leeg-tekst">Nog geen uitslagen. Vul hieronder je eerste testdag in.</p>
             <div class="v-leeg-knoppen">
               <button type="button" class="knop licht smal" id="tst-toon-voorbeeld">Bekijk een voorbeeld</button>
             </div>
@@ -295,6 +312,7 @@
 
         <section class="paneel" aria-labelledby="k-tst-in">
           <h2 id="k-tst-in">Uitslag invullen</h2>
+          <p class="leeg" id="tst-geen" hidden>Er staan nog geen testen klaar.</p>
           <form id="tst-form" novalidate>
             <label class="veld" for="tst-datum">Testdag</label>
             <input type="date" id="tst-datum">
@@ -309,14 +327,14 @@
       <div id="deel-overzicht" hidden>
         <section class="paneel" aria-labelledby="k-overzicht">
           <h2 id="k-overzicht">Hoe gaat het</h2>
-          <div class="teamkeus" id="ov-team" role="group" aria-label="Welk team" hidden></div>
-          <div class="dagkeus" id="ov-weergave" role="group" aria-label="Weergave">
+          <div class="dagkeus" id="ov-weergave" role="group" aria-label="Onderdeel">
             <button type="button" data-ov="spelers" aria-pressed="true">Spelers</button>
-            <button type="button" data-ov="trainingen" aria-pressed="false">Training</button>
-            <button type="button" data-ov="testen" aria-pressed="false">Testen</button>
-            <button type="button" data-ov="schemas" aria-pressed="false">Schema’s</button>
-            <button type="button" data-ov="beheer" aria-pressed="false">Beheer</button>
+            <button type="button" data-ov="programma" aria-pressed="false">Programma</button>
+            <button type="button" data-ov="instellingen" aria-pressed="false">Instellingen</button>
           </div>
+          <div id="ov-kop"></div>
+          <div class="teamkeus" id="ov-sub" role="group" aria-label="Wat wil je zien" hidden></div>
+          <div class="teamkeus" id="ov-team" role="group" aria-label="Welk team" hidden></div>
           <p class="zoek-stand" id="ov-stand" role="status"></p>
           <div id="ov-uit"></div>
           <p class="klein" id="ov-noot"></p>
@@ -333,6 +351,7 @@
       </div>
 
       <div class="wd-keus" id="wd-keus" role="group" aria-label="Welke wedstrijd" hidden></div>
+      <div class="wd-concept" id="wd-concept" role="status" hidden></div>
       <div class="wd-score" id="wd-score"></div>
 
       <div class="takken plak" id="wd-wissel" role="group" aria-label="Onderdeel van de wedstrijd">

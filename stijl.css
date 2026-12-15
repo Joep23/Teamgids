@@ -163,6 +163,47 @@ body.welkom-aan .tabs { display: none; }
 .instel-kop { display: flex; justify-content: space-between; align-items: baseline; font-weight: 700; }
 .instel-kop output { font-size: 1.35rem; font-weight: 850; color: var(--korf); font-variant-numeric: tabular-nums; }
 .instel input[type="range"] { accent-color: var(--korf); margin: 6px 0 0; }
+/* De regel boven het schema: voor welk gewicht er gerekend is */
+.gegevens { margin: 0 20px 18px; font-size: .9rem; color: var(--krijt-2); line-height: 1.45; }
+.gegevens .link { color: var(--krijt); font-weight: 700; text-decoration: underline; text-underline-offset: 3px; }
+/* Gewicht, lengte, leeftijd en geslacht bij 'Jouw gegevens' */
+.wie-lijf { border: 0; padding: 14px 0 0; margin: 4px 0 16px; border-top: 1px solid var(--lijn); min-width: 0; }
+.wie-lijf .hulp { margin: 0 0 12px; }
+.wie-lijf-rij { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
+.wie-lijf-rij label { display: flex; flex-direction: column; gap: 4px; font-size: .86rem; font-weight: 700; }
+.wie-lijf-rij label span { display: flex; align-items: center; gap: 6px; font-weight: 500; }
+.wie-lijf-rij input, .wie-lijf-rij select { width: 100%; min-width: 0; margin: 0; min-height: 46px; padding: 8px 12px; border-radius: 12px; border: 1.5px solid var(--lijn); background: #fff; color: var(--inkt); font: inherit; font-weight: 700; }
+/* Rustdag: zelf nog sporten? */
+.ook-blok { margin: 0 -4px 16px; padding: 12px 14px; border: 1.5px solid var(--krijt-3); border-radius: 14px; }
+.ook-label { margin: 0 0 8px; font-weight: 700; font-size: .92rem; }
+.ook-keus { display: flex; flex-wrap: wrap; gap: 8px; }
+.ook-keus button { min-height: 40px; padding: 6px 14px; border-radius: 999px; border: 1.5px solid var(--krijt-3); background: none; color: var(--krijt); font: inherit; font-weight: 700; font-size: .9rem; cursor: pointer; }
+.ook-keus button[aria-pressed="true"] { background: var(--krijt); border-color: var(--krijt); color: var(--inkt); }
+.tijdrij-na { font-weight: 500; color: var(--krijt-2); }
+.tijdrij input[type="number"] { width: 5.5em; }
+/* Voor begeleiders onder de kop van een dag: moment of tekstvak toevoegen, met wat het is */
+.v-erbij-kop { flex-basis: 100%; margin: 0 0 2px; font-size: .74rem; font-weight: 800; letter-spacing: .08em; text-transform: uppercase; color: var(--krijt-2); }
+.v-erbij-keus { flex: 1 1 100%; }
+.v-erbij-keus p { margin: -4px 0 6px; font-size: .84rem; color: var(--krijt-2); line-height: 1.4; }
+/* (oud) Lengte, leeftijd en geslacht op het schema */
+.profiel { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; margin-top: 14px; }
+.profiel label { display: flex; flex-direction: column; gap: 4px; font-size: .82rem; font-weight: 700; color: var(--krijt-2); }
+.profiel label span { display: flex; align-items: center; gap: 5px; font-weight: 500; }
+.profiel input, .profiel select {
+  font: inherit;
+  font-weight: 800;
+  width: 100%;
+  min-width: 0;
+  min-height: 44px;
+  padding: 6px 8px;
+  border-radius: 10px;
+  border: 1.5px solid var(--krijt-3);
+  background: rgba(244, 240, 230, .08);
+  color: var(--krijt);
+  color-scheme: dark;
+}
+.profiel-noot { margin: 10px 0 0; font-size: .82rem; color: var(--krijt-2); line-height: 1.4; }
+.profiel-noot:empty { display: none; }
 
 /* Keuze van de dag (en van agenda of logboek) */
 
@@ -366,6 +407,12 @@ body.welkom-aan .tabs { display: none; }
 .regelnoot { margin: 2px 0 0; font-size: .82rem; color: var(--inkt-2); text-align: right; }
 .bouw .meter { margin: 20px 13px 10px; }
 .bouw-stand { margin: 0 0 10px; font-weight: 700; }
+.bouw-blok + .bouw-blok { margin-top: 6px; padding-top: 12px; border-top: 1px solid var(--lijn); }
+.bouw-ook { margin: 0 0 10px; font-size: .86rem; color: var(--inkt-2); }
+/* Recepten van het Voedingscentrum bij een moment */
+.recepten { margin: 0; padding: 0; list-style: none; }
+.recepten li { padding: 9px 0; border-top: 1px solid var(--lijn); }
+.recepten a { display: block; font-weight: 700; color: var(--inkt); text-decoration: underline; text-underline-offset: 3px; overflow-wrap: break-word; }
 .prod { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 8px; align-items: center; padding: 8px 0; border-top: 1px solid var(--lijn); }
 .pn { font-weight: 650; line-height: 1.25; min-width: 0; overflow-wrap: break-word; -webkit-hyphens: auto; hyphens: auto; }
 .pp { display: block; font-size: .82rem; font-weight: 500; color: var(--inkt-2); }
@@ -1336,7 +1383,6 @@ mark { background: #ffeeb8; color: inherit; border-radius: 4px; padding: 0 2px; 
 .eigen-schema p { margin: 8px 0 0; font-size: .95rem; }
 .dagkeus.veel { grid-auto-flow: row; grid-template-columns: repeat(auto-fit, minmax(92px, 1fr)); }
 .dagkeus.veel button { padding: 4px 8px; font-size: .9rem; line-height: 1.2; overflow-wrap: anywhere; }
-#ov-weergave button { padding-inline: 2px; font-size: .88rem; }
 
 .teamlabel.ov-eigen { background: #fcefc0; color: #6f5200; }
 .ov-schema { margin: 0 0 10px; padding: 12px 14px; border-radius: 14px; background: var(--zand); }
@@ -1374,6 +1420,15 @@ mark { background: #ffeeb8; color: inherit; border-radius: 4px; padding: 0 2px; 
 .sm .wie-fout { margin-top: 14px; }
 .sm .knop.vol { margin-top: 14px; }
 .sm .knop.tekst { margin-top: 6px; }
+/* Plakken uit Excel, Google Sheets of Word */
+.sm-plak { margin: 0 0 12px; }
+.paneel .sm-plak textarea { min-height: 120px; margin: 0 0 6px; font-size: .9rem; }
+.sm-plak .hulp { margin: 0 0 8px; }
+.sm .sm-plak-tel { margin: 8px 0 4px; }
+.sm-plak-lijst { margin: 0 0 12px; padding-left: 18px; font-size: .88rem; line-height: 1.45; }
+.sm-plak-lijst li { margin: 0 0 4px; overflow-wrap: anywhere; }
+.sm-plak-knoppen { display: flex; flex-wrap: wrap; gap: 8px; margin: 0 0 4px; }
+.sm-plak .sm-weg { display: block; margin: 0 0 4px; }
 
 /* Een testdag in de agenda: 'test' boven de dag in de kalender en een label op het moment. */
 .dagcel.test .mnd { color: var(--let); }
@@ -1397,3 +1452,103 @@ mark { background: #ffeeb8; color: inherit; border-radius: 4px; padding: 0 2px; 
 .bh-week { gap: 4px; }
 .bh-week .chip { min-width: 0; padding-left: 9px; padding-right: 9px; }
 .bh-code { font-family: ui-monospace, Consolas, "Courier New", monospace; overflow-wrap: anywhere; }
+
+/* Trainingsperiodes, begrippen en de uitleg van de club: wat de speler bij Training ziet
+   en wat de begeleider invult (Team > Beheer). */
+.fase-nu { margin: 0 0 14px; padding: 12px 14px; border-radius: 14px; background: var(--zand); line-height: 1.4; }
+.fase-nu small { display: block; font-size: .76rem; font-weight: 800; letter-spacing: .06em; text-transform: uppercase; color: var(--inkt-2); }
+.fase-nu b { display: block; font-size: 1.05rem; font-weight: 800; }
+.fase-nu span { display: block; font-size: .86rem; font-weight: 700; color: var(--goed); }
+.fase-nu p { margin: 6px 0 0; font-size: .92rem; }
+.fasen li.fase-loopt { margin: 0 -10px; padding: 9px 10px; border-radius: 12px; border-top-color: transparent; background: var(--zand); }
+.fasen li.fase-loopt + li { border-top-color: transparent; }
+.k-seizoen + .k-seizoen { margin-top: 12px; }
+.k-uitleg { white-space: pre-line; }
+.begrip-kop { display: grid; grid-template-columns: 1fr 14px; gap: 10px; align-items: center; width: 100%; min-height: 48px; padding: 6px 2px 6px 0; border: 0; border-top: 1px solid var(--lijn); background: none; color: var(--inkt); font: inherit; font-weight: 700; text-align: left; cursor: pointer; }
+.begrip-kop .pijl { margin: 0 2px 4px 0; }
+.begrip-kop[aria-expanded="true"] .pijl { transform: rotate(-135deg); margin-bottom: -4px; }
+.begrip-tekst { margin: 0 0 12px; font-size: .92rem; line-height: 1.5; color: var(--inkt-2); white-space: pre-line; overflow-wrap: anywhere; }
+.begrip-rij { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin: 0 0 10px; }
+.begrip-vraag { font-size: .82rem; font-weight: 650; color: var(--inkt-2); }
+.begrip-rij .chip { min-height: 38px; padding: 4px 12px; font-size: .84rem; }
+.begrip-uit { margin: 0 0 12px; padding: 10px 12px; border-radius: 12px; background: var(--krijt); font-size: .9rem; line-height: 1.45; white-space: pre-line; overflow-wrap: anywhere; }
+.teamlabel.beide { background: var(--zand); color: var(--inkt-2); }
+.bh-menu { min-height: 62px; grid-template-columns: 1fr 14px; }
+.bh-pijl { font-size: 1.5rem; line-height: 1; color: var(--inkt-2); }
+#ov-kop:empty { display: none; }
+#ov-kop .sm-titel { margin-bottom: 10px; }
+/* 'Wijzigen' op de plek zelf: alleen een begeleider ziet het. */
+.hier-wijzig { display: inline-flex; align-items: center; gap: 6px; min-height: 40px; padding: 0; border: 0; background: none; font: inherit; font-size: .84rem; font-weight: 700; color: var(--inkt-2); cursor: pointer; }
+.hier-wijzig::before { content: "\270E"; }
+.hier-wijzig span { text-decoration: underline; text-underline-offset: 3px; }
+#k-wijzig { margin: 2px 0 6px; }
+.fase-nu .hier-wijzig { margin-top: 2px; }
+.bh-vast-rij { grid-template-columns: 1fr; cursor: default; }
+.ov-wie.bh-uit .pn { color: var(--inkt-2); }
+.bh-twee { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; align-items: end; }
+.bh-twee > div { min-width: 0; }
+.sm .hulp { margin-top: -8px; }
+.sm-kopie { font: inherit; width: 100%; min-height: 46px; padding: 10px 12px; margin: 0 0 12px; border: 1.5px solid var(--lijn); border-radius: 12px; background: #fff; color: var(--inkt); }
+
+/* Voedingsgids: toevoegen op de route (voor begeleiders) */
+.hier-wijzig.erbij::before { content: "+"; font-size: 1.05rem; font-weight: 800; }
+.v-erbij { display: flex; flex-wrap: wrap; gap: 4px 18px; margin: 14px -4px 0; padding: 12px 14px 8px; border: 1.5px dashed var(--krijt-3); border-radius: 14px; }
+.v-erbij .hier-wijzig { color: var(--krijt); }
+.v-erbij:not(:has(> :not([hidden]))) { display: none; }
+.eigen-vak .hier-wijzig { min-height: 32px; margin-top: 4px; }
+
+/* Wedstrijden in het beheer: aanvragen, concept */
+.bh-stand { margin: 6px 0 0; font-size: .9rem; line-height: 1.4; color: var(--inkt-2); overflow-wrap: anywhere; }
+.bh-stand b { color: var(--inkt); font-weight: 750; }
+.bh-aanvraag[data-stand="mislukt"] .bh-stand b { color: var(--let); }
+.bh-aanvraag[data-stand="bezig"] .bh-stand b { color: var(--goed); }
+.bh-concept { box-shadow: inset 4px 0 0 var(--korf); }
+.bh-concept .bh-stand b { color: var(--korf-donker); }
+.bh-knoppen { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 12px; }
+.ov-schema .bh-knoppen .knop { margin-top: 0; }
+.ov-schema .knop.tekst { background: none; }
+.bh-hulp { margin: -6px 0 14px; padding: 0 0 0 18px; line-height: 1.45; }
+.bh-hulp li + li { margin-top: 3px; }
+.bh-kleuren .chip { display: inline-flex; align-items: center; gap: 6px; }
+.kleurstip { width: 13px; height: 13px; border-radius: 50%; border: 1.5px solid rgba(0, 0, 0, .18); flex: none; }
+.kleurstip[data-kleur="rood"] { background: #d62828; }
+.kleurstip[data-kleur="oranje"] { background: #f08a24; }
+.kleurstip[data-kleur="geel"] { background: #f7d21f; }
+.kleurstip[data-kleur="groen"] { background: #2a9d4b; }
+.kleurstip[data-kleur="lichtblauw"] { background: #7cc4ef; }
+.kleurstip[data-kleur="blauw"] { background: #1f4fbf; }
+.kleurstip[data-kleur="paars"] { background: #7b3fb5; }
+
+/* Wedstrijd: een uitslag die het team nog niet ziet */
+.wd-concept { margin: 0 16px 12px; padding: 12px 14px; border-radius: 14px; background: var(--korf); color: var(--inkt); }
+.wd-concept p { margin: 0 0 10px; font-size: .92rem; font-weight: 650; line-height: 1.4; }
+.wd-concept .knop { background: var(--inkt); color: var(--kaart); border-color: var(--inkt); }
+.wd-chip .wd-concept-merk { color: var(--korf); }
+.wd-chip[aria-pressed="true"] .wd-concept-merk { color: var(--korf-donker); }
+.ov-schema .bh-knoppen .knop:not(.licht):not(.tekst) { background: var(--korf); }
+a.knop { display: inline-flex; align-items: center; justify-content: center; text-decoration: none; box-sizing: border-box; }
+.slot .slot-wijzig { color: var(--krijt); margin: -8px 0 12px; }
+.wd-erbij { color: var(--krijt); margin: 0 16px 8px; }
+
+/* Agenda: uitleg bij een vaste training, en de testen van een testdag. */
+.vast-regel .vast-kop { display: block; }
+.vast-regel .sessie-noot { font-weight: 400; }
+.vast-regel .wat-link { margin-top: 4px; font-weight: 600; }
+.vast-regel .sessie-wat { font-weight: 400; }
+.sessie-testen .sessie-noot { margin-top: 8px; }
+.sessie-testen .wat-link { margin-top: 4px; }
+#tst-beg .hier-wijzig { margin: -4px 0 10px; }
+/* Wedstrijd laten analyseren: de video kiezen en de voortgang. */
+.bh-bestand { position: absolute; width: 1px; height: 1px; opacity: 0; overflow: hidden; }
+.bh-kies { margin-top: 2px; text-align: center; cursor: pointer; }
+.bh-bestand:focus-visible + .bh-kies { outline: 3px solid var(--korf); outline-offset: 2px; }
+.bh-bestand:disabled + .bh-kies { opacity: .5; cursor: default; }
+.bh-bestandnaam { margin: 6px 0 0; font-size: .86rem; color: var(--inkt-2); overflow-wrap: anywhere; }
+.bh-upload { margin: 14px 0 6px; }
+.bh-upload progress { width: 100%; height: 12px; accent-color: var(--korf); }
+.bh-upload p { margin: 6px 0 0; font-size: .88rem; font-weight: 650; }
+.bh-lever { margin-bottom: 6px; }
+.paneel .sm input[type="number"] {
+  font: inherit; display: block; width: 7em; min-height: 46px; padding: 10px 12px; margin: 0 0 16px;
+  border-radius: 12px; border: 1.5px solid var(--lijn); background: #fff; color: var(--inkt);
+}
