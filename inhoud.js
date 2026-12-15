@@ -18,7 +18,7 @@ window.INHOUD = {
     // Boven gewicht, lengte, leeftijd en geslacht.
     lijfHulp: 'Hiermee rekent de app uit hoeveel jij per dag en rond het sporten nodig hebt. Invullen hoeft niet; dan rekent de app met 70 kg. Het blijft op je eigen telefoon.',
     // De twee tabjes van 'Jouw gegevens'.
-    delen: { jij: 'Naam en team', lijf: 'Lichaam' },
+    delen: { jij: 'Naam en team', lijf: 'Gewicht en lengte' },
   },
 
   voeding: {
